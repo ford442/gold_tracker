@@ -57,3 +57,24 @@ test('unavailable performance history shows a friendly message', async ({ page }
   await expect(performance.getByText('Performance history is temporarily unavailable.')).toBeVisible({ timeout: 45_000 });
   await expect(performance).not.toContainText('Failed to fetch');
 });
+
+test('replay can switch away from an asset without price data', async ({ page }) => {
+  await page.route('**/api.coingecko.com/api/v3/coins/markets**', (route) => route.fulfill({
+    json: [{
+      id: 'pax-gold',
+      symbol: 'paxg',
+      name: 'PAX Gold',
+      current_price: 3280.5,
+      sparkline_in_7d: { price: [3270, 3280] },
+    }],
+  }));
+  await page.goto('/');
+  await expect(page.getByRole('article', { name: 'PAX Gold price card' })).toBeVisible();
+  await gotoSection(page, '4');
+  const replay = page.getByRole('region', { name: 'Trade Replay and Projections' });
+  const selector = replay.getByRole('combobox', { name: 'Select asset to focus' });
+  await selector.selectOption('tether-gold');
+  await expect(replay.getByText('Waiting for price data to build trade replay chart...')).toBeVisible();
+  await selector.selectOption('pax-gold');
+  await expect(replay.getByText('Current', { exact: true })).toBeVisible();
+});

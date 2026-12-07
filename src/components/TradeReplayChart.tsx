@@ -23,29 +23,6 @@ export function TradeReplayChart() {
   const selectedAssetLabel =
     TRADE_REPLAY_OPTIONS.find((a) => a.id === selectedAssetId)?.label ?? 'PAXG';
 
-  if (!isLoadingHistory && sparkline.length < 2) {
-    return (
-      <section ref={containerRef} aria-label="Trade Replay and Projections">
-        <div
-          className="glass-card"
-          style={{
-            padding: 'var(--space-xl)',
-            textAlign: 'center',
-            color: 'var(--color-muted)',
-          }}
-        >
-          <div style={{ fontSize: '2rem', marginBottom: '8px' }}>📊</div>
-          <div style={{ fontSize: 'var(--font-base)' }}>
-            Waiting for price data to build trade replay chart...
-          </div>
-          <div style={{ fontSize: 'var(--font-xs)', marginTop: '4px' }}>
-            Data refreshes every 60 seconds
-          </div>
-        </div>
-      </section>
-    );
-  }
-
   return (
     <section ref={containerRef} aria-label="Trade Replay and Projections">
       <div
@@ -101,19 +78,31 @@ export function TradeReplayChart() {
           onShowBaselineChange={setShowBaseline}
         />
 
-        <ReplayChart
-          chartData={chartData}
-          trades={trades}
-          entryPrice={entryPrice}
-          stats={stats}
-          scenario={scenario}
-          showBaseline={showBaseline}
-          isMobile={isMobile}
-          isLoadingHistory={isLoadingHistory}
-          selectedAssetLabel={selectedAssetLabel}
-          range={range}
-          hasCurrentPrice={hasCurrentPrice}
-        />
+        {!isLoadingHistory && sparkline.length < 2 ? (
+          <div style={{ padding: 'var(--space-xl)', textAlign: 'center', color: 'var(--color-muted)' }}>
+            <div style={{ fontSize: '2rem', marginBottom: '8px' }}>📊</div>
+            <div style={{ fontSize: 'var(--font-base)' }}>
+              Waiting for price data to build trade replay chart...
+            </div>
+            <div style={{ fontSize: 'var(--font-xs)', marginTop: '4px' }}>
+              Data refreshes every 60 seconds
+            </div>
+          </div>
+        ) : (
+          <ReplayChart
+            chartData={chartData}
+            trades={trades}
+            entryPrice={entryPrice}
+            stats={stats}
+            scenario={scenario}
+            showBaseline={showBaseline}
+            isMobile={isMobile}
+            isLoadingHistory={isLoadingHistory}
+            selectedAssetLabel={selectedAssetLabel}
+            range={range}
+            hasCurrentPrice={hasCurrentPrice}
+          />
+        )}
       </div>
     </section>
   );
