@@ -254,7 +254,7 @@ export function RegimeLens() {
                 PAXG Correlation History (rolling) — regime shifts over time
               </div>
               <div style={{ height: 168, width: '100%' }} role="img" aria-label="Rolling correlation of PAXG to spot gold and to BTC over the analysis window">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height={168}>
                   <LineChart data={rollingData} margin={{ top: 6, right: 12, left: 0, bottom: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
                     <XAxis dataKey="t" stroke="var(--color-muted)" tick={{ fill: 'var(--color-muted)', fontSize: 9 }} />

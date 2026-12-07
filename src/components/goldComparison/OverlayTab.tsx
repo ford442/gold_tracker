@@ -194,7 +194,7 @@ export function OverlayTab() {
           role="img"
           aria-label="Multi-instrument normalized price overlay chart"
         >
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height={340}>
             <LineChart data={overlayData} margin={{ top: 10, right: 30, left: 0, bottom: 10 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
               <XAxis

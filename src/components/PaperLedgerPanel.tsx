@@ -136,7 +136,7 @@ export function PaperLedgerPanel() {
           {/* Realized P&L learning curve */}
           {equity.length > 1 && (
             <div style={{ width: '100%', height: 160, marginBottom: '16px' }} role="img" aria-label="Cumulative paper realized profit and loss curve">
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height={160}>
                 <LineChart data={equity} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(80,86,140,0.15)" vertical={false} />
                   <XAxis dataKey="t" tick={false} stroke="var(--color-muted)" height={4} />

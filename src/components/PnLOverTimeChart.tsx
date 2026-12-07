@@ -117,7 +117,7 @@ export function PnLOverTimeChart() {
       </div>
 
       <div style={{ width: '100%', height: isMobile ? 180 : 240 }} role="img" aria-label="Portfolio profit and loss chart showing cumulative returns and drawdown">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height={isMobile ? 180 : 240}>
           <ComposedChart data={data} margin={{ top: 5, right: 10, left: isMobile ? -10 : 0, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(80,86,140,0.15)" vertical={false} />
             <XAxis

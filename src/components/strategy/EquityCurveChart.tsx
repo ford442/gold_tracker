@@ -58,7 +58,7 @@ export function EquityCurveChart({ result, isLab }: Props) {
       </div>
 
       <div style={{ width: '100%', height: 300 }} role="img" aria-label="Simulated portfolio equity curve">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height={300}>
           <AreaChart data={equityCurveDisplay} margin={{ top: 5, right: 12, left: 0, bottom: 5 }}>
             <defs>
               <linearGradient id="equityGradient" x1="0" y1="0" x2="0" y2="1">

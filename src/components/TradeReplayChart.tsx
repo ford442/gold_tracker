@@ -12,7 +12,7 @@ export function TradeReplayChart() {
   const [selectedAssetId, setSelectedAssetId] = useState<string>('pax-gold');
 
   const { containerRef, isMobile } = useContainerWidth();
-  const { sparkline, chartData, trades, entryPrice, stats, isLoadingHistory } = useTradeReplayData(
+  const { sparkline, chartData, trades, entryPrice, stats, isLoadingHistory, hasCurrentPrice } = useTradeReplayData(
     selectedAssetId,
     range,
     scenario,
@@ -25,7 +25,7 @@ export function TradeReplayChart() {
 
   if (!isLoadingHistory && sparkline.length < 2) {
     return (
-      <section aria-label="Trade Replay and Projections">
+      <section ref={containerRef} aria-label="Trade Replay and Projections">
         <div
           className="glass-card"
           style={{
@@ -47,7 +47,7 @@ export function TradeReplayChart() {
   }
 
   return (
-    <section aria-label="Trade Replay and Projections">
+    <section ref={containerRef} aria-label="Trade Replay and Projections">
       <div
         style={{
           display: 'flex',
@@ -87,7 +87,6 @@ export function TradeReplayChart() {
       </div>
 
       <div
-        ref={containerRef}
         className="glass-card"
         style={{
           padding: 'var(--space-lg)',
@@ -112,6 +111,8 @@ export function TradeReplayChart() {
           isMobile={isMobile}
           isLoadingHistory={isLoadingHistory}
           selectedAssetLabel={selectedAssetLabel}
+          range={range}
+          hasCurrentPrice={hasCurrentPrice}
         />
       </div>
     </section>

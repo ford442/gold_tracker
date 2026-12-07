@@ -106,7 +106,7 @@ export function PriceCard({ data, goldPrice }: Props) {
       {/* Sparkline */}
       {sparkData.length > 1 && (
         <div style={{ height: '48px', width: '100%', marginTop: '2px', position: 'relative', zIndex: 2 }} aria-hidden="true">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height={48}>
             <AreaChart data={sparkData}>
               <defs>
                 <linearGradient id={`gradient-${data.id}`} x1="0" y1="0" x2="0" y2="1">

@@ -19,7 +19,7 @@ function MicroSparkline({ data, color }: { data: { price: number }[]; color: str
   if (data.length < 2) return null;
   return (
     <div style={{ width: '80px', height: '32px' }} aria-hidden="true">
-      <ResponsiveContainer width="100%" height="100%">
+      <ResponsiveContainer width="100%" height={32}>
         <AreaChart data={data}>
           <defs>
             <linearGradient id={`micro-${color.replace(/[^a-z]/g, '')}`} x1="0" y1="0" x2="0" y2="1">

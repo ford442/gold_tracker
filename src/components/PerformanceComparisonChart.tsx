@@ -19,7 +19,7 @@ interface ChartPoint {
 export function PerformanceComparisonChart() {
   const [data, setData] = useState<ChartPoint[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -53,7 +53,7 @@ export function PerformanceComparisonChart() {
         setLoading(false);
       } catch (err) {
         if (err instanceof Error && err.name === 'AbortError') return;
-        setError(err instanceof Error ? err.message : 'Failed to load data');
+        setError(true);
         setLoading(false);
       }
     };
@@ -85,8 +85,8 @@ export function PerformanceComparisonChart() {
           color: 'var(--color-muted)',
         }}>
           <div style={{ fontSize: '1.8rem', marginBottom: '8px', opacity: 0.7 }}>⚠️</div>
-          <div>{error}</div>
-          <div style={{ fontSize: 'var(--font-sm)', marginTop: '8px' }}>Try refreshing the page or check your connection</div>
+          <div>Performance history is temporarily unavailable.</div>
+          <div style={{ fontSize: 'var(--font-sm)', marginTop: '8px' }}>Check your connection and try refreshing later.</div>
         </div>
       </section>
     );
@@ -114,7 +114,7 @@ export function PerformanceComparisonChart() {
       }}>
         {/* Chart - now responsive */}
         <div style={{ height: '300px', width: '100%' }} role="img" aria-label="14-day performance comparison chart showing normalized returns for PAXG, XAUT, BTC, ETH, and BCH">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height={300}>
             <LineChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 10 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(80,86,140,0.15)" vertical={false} />
               <XAxis 

@@ -134,7 +134,7 @@ function MetalCard({ metal }: MetalCardProps) {
       {/* Sparkline */}
       {sparkData.length > 1 && (
         <div style={{ height: '52px', position: 'relative', zIndex: 2, opacity: 0.7 }}>
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height={52}>
             <AreaChart data={sparkData} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id={`metal-grad-${metal.id}`} x1="0" y1="0" x2="0" y2="1">
@@ -244,7 +244,7 @@ export function PreciousMetalsPanel() {
         className="reflection-zone"
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
           gap: 'var(--space-md)',
           marginBottom: 'var(--space-xl)',
         }}
@@ -312,7 +312,7 @@ export function PreciousMetalsPanel() {
 
           {/* Chart */}
           <div style={{ height: '260px', width: '100%' }} role="img" aria-label="24-hour relative performance comparison chart for precious metals">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height={260}>
               <LineChart data={compData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
                 <XAxis dataKey="tick" hide />
@@ -376,12 +376,12 @@ export function PreciousMetalsPanel() {
                     </td>
                     <td style={{ padding: '9px 10px', textAlign: 'right' }}>
                       <span className={`change-chip ${goldSpot.change24h >= 0 ? 'change-chip-green' : 'change-chip-red'}`}>
-                        {goldSpot.change24h >= 0 ? '+' : ''}{formatPercent(goldSpot.change24h)}
+                        {formatPercent(goldSpot.change24h)}
                       </span>
                     </td>
                     <td style={{ padding: '9px 10px', textAlign: 'right' }}>
                       <span className={`change-chip ${goldSpot.change7d >= 0 ? 'change-chip-green' : 'change-chip-red'}`}>
-                        {goldSpot.change7d >= 0 ? '+' : ''}{formatPercent(goldSpot.change7d)}
+                        {formatPercent(goldSpot.change7d)}
                       </span>
                     </td>
                     <td style={{ padding: '9px 10px', textAlign: 'right', color: 'var(--color-muted)', fontSize: 'var(--font-xs)' }}>
@@ -404,12 +404,12 @@ export function PreciousMetalsPanel() {
                       </td>
                       <td style={{ padding: '9px 10px', textAlign: 'right' }}>
                         <span className={`change-chip ${m.change24h >= 0 ? 'change-chip-green' : 'change-chip-red'}`}>
-                          {m.change24h >= 0 ? '+' : ''}{formatPercent(m.change24h)}
+                          {formatPercent(m.change24h)}
                         </span>
                       </td>
                       <td style={{ padding: '9px 10px', textAlign: 'right' }}>
                         <span className={`change-chip ${m.change7d >= 0 ? 'change-chip-green' : 'change-chip-red'}`}>
-                          {m.change7d >= 0 ? '+' : ''}{formatPercent(m.change7d)}
+                          {formatPercent(m.change7d)}
                         </span>
                       </td>
                       <td style={{ padding: '9px 10px', textAlign: 'right', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums', fontSize: 'var(--font-xs)' }}>
