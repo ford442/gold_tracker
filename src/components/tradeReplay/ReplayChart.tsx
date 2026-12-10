@@ -10,8 +10,9 @@ import {
   ReferenceLine,
   ReferenceDot,
 } from 'recharts';
-import type { ScenarioMode } from '@/types';
+import type { ChartRange, ScenarioMode } from '@/types';
 import type { ChartDataPoint, ReplayStats } from './types';
+import { formatReplayTime } from './replayData';
 
 interface Props {
   chartData: ChartDataPoint[];
@@ -23,6 +24,8 @@ interface Props {
   isMobile: boolean;
   isLoadingHistory: boolean;
   selectedAssetLabel: string;
+  range: ChartRange;
+  hasCurrentPrice: boolean;
 }
 
 export function ReplayChart({
@@ -35,6 +38,8 @@ export function ReplayChart({
   isMobile,
   isLoadingHistory,
   selectedAssetLabel,
+  range,
+  hasCurrentPrice,
 }: Props) {
   return (
     <>
@@ -62,7 +67,7 @@ export function ReplayChart({
             Loading {selectedAssetLabel} data…
           </div>
         )}
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height={isMobile ? 240 : 340}>
           <ComposedChart
             data={chartData}
             margin={{ top: 10, right: 10, left: isMobile ? -10 : 0, bottom: 10 }}
@@ -73,7 +78,8 @@ export function ReplayChart({
               stroke="var(--color-muted)"
               tick={{ fill: 'var(--color-muted)', fontSize: 10 }}
               tickMargin={8}
-              interval={isMobile ? Math.max(1, Math.ceil(chartData.length / 5)) : 'preserveStartEnd'}
+              minTickGap={isMobile ? 35 : 55}
+              tickFormatter={(value: number | string) => formatReplayTime(value, range)}
             />
             <YAxis
               stroke="var(--color-muted)"
@@ -83,6 +89,7 @@ export function ReplayChart({
               width={isMobile ? 45 : 60}
             />
             <Tooltip
+              labelFormatter={(value) => formatReplayTime(value as number | string, range)}
               contentStyle={{
                 backgroundColor: 'rgba(16,19,35,0.92)',
                 backdropFilter: 'blur(12px)',
@@ -257,7 +264,7 @@ export function ReplayChart({
             textAlign: 'center',
           }}
         >
-          <div style={{ fontSize: 'var(--font-xs)', color: 'var(--color-muted)' }}>Current</div>
+          <div style={{ fontSize: 'var(--font-xs)', color: 'var(--color-muted)' }}>{hasCurrentPrice ? 'Current' : 'Latest history'}</div>
           <div style={{ fontSize: 'var(--font-lg)', fontWeight: 700, color: 'var(--color-text)' }}>
             ${stats.current.toFixed(2)}
           </div>

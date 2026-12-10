@@ -117,7 +117,7 @@ export function GoldSpotCard({ data }: Props) {
 
       {sparkData.length > 1 && (
         <div style={{ height: '52px', width: '100%', marginTop: '2px', position: 'relative', zIndex: 2 }} aria-hidden="true">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height={52}>
             <AreaChart data={sparkData}>
               <defs>
                 <linearGradient id="goldGradient" x1="0" y1="0" x2="0" y2="1">

@@ -1,5 +1,5 @@
 export interface ChartDataPoint {
-  time: string;
+  time: number | string;
   price: number;
   benchmark?: number;
   forecastBase?: number;

@@ -12,7 +12,7 @@ export function TradeReplayChart() {
   const [selectedAssetId, setSelectedAssetId] = useState<string>('pax-gold');
 
   const { containerRef, isMobile } = useContainerWidth();
-  const { sparkline, chartData, trades, entryPrice, stats, isLoadingHistory } = useTradeReplayData(
+  const { sparkline, chartData, trades, entryPrice, stats, isLoadingHistory, hasCurrentPrice } = useTradeReplayData(
     selectedAssetId,
     range,
     scenario,
@@ -23,31 +23,8 @@ export function TradeReplayChart() {
   const selectedAssetLabel =
     TRADE_REPLAY_OPTIONS.find((a) => a.id === selectedAssetId)?.label ?? 'PAXG';
 
-  if (!isLoadingHistory && sparkline.length < 2) {
-    return (
-      <section aria-label="Trade Replay and Projections">
-        <div
-          className="glass-card"
-          style={{
-            padding: 'var(--space-xl)',
-            textAlign: 'center',
-            color: 'var(--color-muted)',
-          }}
-        >
-          <div style={{ fontSize: '2rem', marginBottom: '8px' }}>📊</div>
-          <div style={{ fontSize: 'var(--font-base)' }}>
-            Waiting for price data to build trade replay chart...
-          </div>
-          <div style={{ fontSize: 'var(--font-xs)', marginTop: '4px' }}>
-            Data refreshes every 60 seconds
-          </div>
-        </div>
-      </section>
-    );
-  }
-
   return (
-    <section aria-label="Trade Replay and Projections">
+    <section ref={containerRef} aria-label="Trade Replay and Projections">
       <div
         style={{
           display: 'flex',
@@ -87,7 +64,6 @@ export function TradeReplayChart() {
       </div>
 
       <div
-        ref={containerRef}
         className="glass-card"
         style={{
           padding: 'var(--space-lg)',
@@ -102,17 +78,31 @@ export function TradeReplayChart() {
           onShowBaselineChange={setShowBaseline}
         />
 
-        <ReplayChart
-          chartData={chartData}
-          trades={trades}
-          entryPrice={entryPrice}
-          stats={stats}
-          scenario={scenario}
-          showBaseline={showBaseline}
-          isMobile={isMobile}
-          isLoadingHistory={isLoadingHistory}
-          selectedAssetLabel={selectedAssetLabel}
-        />
+        {!isLoadingHistory && sparkline.length < 2 ? (
+          <div style={{ padding: 'var(--space-xl)', textAlign: 'center', color: 'var(--color-muted)' }}>
+            <div style={{ fontSize: '2rem', marginBottom: '8px' }}>📊</div>
+            <div style={{ fontSize: 'var(--font-base)' }}>
+              Waiting for price data to build trade replay chart...
+            </div>
+            <div style={{ fontSize: 'var(--font-xs)', marginTop: '4px' }}>
+              Data refreshes every 60 seconds
+            </div>
+          </div>
+        ) : (
+          <ReplayChart
+            chartData={chartData}
+            trades={trades}
+            entryPrice={entryPrice}
+            stats={stats}
+            scenario={scenario}
+            showBaseline={showBaseline}
+            isMobile={isMobile}
+            isLoadingHistory={isLoadingHistory}
+            selectedAssetLabel={selectedAssetLabel}
+            range={range}
+            hasCurrentPrice={hasCurrentPrice}
+          />
+        )}
       </div>
     </section>
   );

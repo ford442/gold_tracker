@@ -171,7 +171,7 @@ export function FiscalYearChart() {
             role="img"
             aria-label="Average gold price trajectory across national fiscal years"
           >
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height={320}>
               <LineChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 10 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
                 <XAxis

@@ -3,22 +3,14 @@ import type { ChartDataPoint } from './types';
 
 export function generateReplayData(
   sparkline: SparklinePoint[],
-  range: ChartRange,
 ): { data: ChartDataPoint[]; trades: ChartDataPoint[] } {
   if (!sparkline || sparkline.length < 2) return { data: [], trades: [] };
 
   const pts = sparkline;
 
   const data: ChartDataPoint[] = pts.map((p, i) => {
-    const t = new Date(p.time);
-    const label =
-      range === '1D' || range === '1W'
-        ? range === '1D'
-          ? t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          : t.toLocaleDateString([], { month: 'short', day: 'numeric' })
-        : t.toLocaleDateString([], { month: 'short', day: 'numeric' });
     return {
-      time: label,
+      time: p.time,
       price: Math.round(p.price * 100) / 100,
       benchmark: Math.round(p.price * (1 + Math.sin(i * 0.3) * 0.002) * 100) / 100,
     };
@@ -38,6 +30,16 @@ export function generateReplayData(
   }
 
   return { data, trades };
+}
+
+export function formatReplayTime(time: number | string, range: ChartRange): string {
+  if (typeof time === 'string') return time;
+  const date = new Date(time);
+  if (range === '1D') return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (range === '1W' || range === 'SINCE_TRADE') {
+    return date.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+  return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
 export function addProjections(data: ChartDataPoint[]): ChartDataPoint[] {
@@ -60,9 +62,11 @@ export function addProjections(data: ChartDataPoint[]): ChartDataPoint[] {
   return result;
 }
 
-export function computeReplayStats(data: ChartDataPoint[], trades: ChartDataPoint[]) {
+export function computeReplayStats(data: ChartDataPoint[], trades: ChartDataPoint[], currentPrice?: number) {
   const entry = trades.find((t) => t.event === 'buy')?.price ?? data[0]?.price ?? 0;
-  const lastPrice = data[data.length - 1]?.price ?? entry;
+  const lastPrice = currentPrice != null && Number.isFinite(currentPrice) && currentPrice > 0
+    ? currentPrice
+    : data[data.length - 1]?.price ?? entry;
   const pnl = lastPrice - entry;
   const pnlPct = entry > 0 ? (pnl / entry) * 100 : 0;
   const allPrices = data.map((d) => d.price).filter(Boolean);
@@ -74,7 +78,7 @@ export function computeReplayStats(data: ChartDataPoint[], trades: ChartDataPoin
     const dd = runningPeak > 0 ? ((p - runningPeak) / runningPeak) * 100 : 0;
     if (dd < worstDD) worstDD = dd;
   }
-  const maxPrice = Math.max(...allPrices);
+  const maxPrice = allPrices.length ? Math.max(...allPrices) : 0;
 
   return {
     entryPrice: entry,

@@ -11,7 +11,7 @@ export function useTradeReplayData(
   range: ChartRange,
   scenario: ScenarioMode,
 ) {
-  const { prices, goldSpot } = usePriceStore();
+  const { prices } = usePriceStore();
   const [historicalData, setHistoricalData] = useState<SparklinePoint[] | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -41,14 +41,14 @@ export function useTradeReplayData(
   }, [selectedAssetId, range]);
 
   const localSparkline = useMemo(
-    () => prices[selectedAssetId]?.sparkline ?? goldSpot?.sparkline ?? [],
-    [prices, selectedAssetId, goldSpot?.sparkline],
+    () => prices[selectedAssetId]?.sparkline ?? [],
+    [prices, selectedAssetId],
   );
 
   const sparkline = historicalData ?? localSparkline;
 
   const { chartData, trades, entryPrice, stats } = useMemo(() => {
-    const { data, trades } = generateReplayData(sparkline, range);
+    const { data, trades } = generateReplayData(sparkline);
 
     const withForecast = scenario !== 'realized' ? addProjections(data) : data;
     const displayData =
@@ -56,7 +56,7 @@ export function useTradeReplayData(
         ? withForecast.filter((d) => d.forecastBase !== undefined || d.event)
         : withForecast;
 
-    const { entryPrice, stats } = computeReplayStats(data, trades);
+    const { entryPrice, stats } = computeReplayStats(data, trades, prices[selectedAssetId]?.price);
 
     return {
       chartData: displayData,
@@ -64,7 +64,7 @@ export function useTradeReplayData(
       entryPrice,
       stats,
     };
-  }, [sparkline, range, scenario]);
+  }, [sparkline, scenario, prices, selectedAssetId]);
 
   return {
     sparkline,
@@ -72,12 +72,13 @@ export function useTradeReplayData(
     trades,
     entryPrice,
     stats,
+    hasCurrentPrice: Number.isFinite(prices[selectedAssetId]?.price) && prices[selectedAssetId]?.price > 0,
     isLoadingHistory,
   };
 }
 
 export function useContainerWidth() {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLElement>(null);
   const [containerWidth, setContainerWidth] = useState(0);
 
   useEffect(() => {
