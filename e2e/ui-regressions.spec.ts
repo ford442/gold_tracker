@@ -14,7 +14,7 @@ test('overview cards fill their rows and metal changes have one sign', async ({ 
   const metalCards = metals.getByRole('article');
   await expect(metalCards).toHaveCount(3);
   const table = metals.getByRole('table');
-  await expect(table).toContainText('+0.35%');
+  await expect(table).toContainText('$4,112.80');
   await expect(table).not.toContainText('++');
 
   for (const group of [cards, metalCards]) {

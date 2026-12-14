@@ -61,7 +61,7 @@ export const REBAL_CONFIG: RebalanceConfig = {
 
 /** Shared scenario ticks — generated once per process so TS and WASM see the same series. */
 export const SCENARIO_FIXTURE = {
-  ticks: applyShocksToTicks(generateBaseScenarioTicks(120), { 'pax-gold': 0.05, bitcoin: -0.1 }),
+  ticks: applyShocksToTicks(generateBaseScenarioTicks(120, { 'pax-gold': 4100, 'tether-gold': 4105, bitcoin: 100_000, ethereum: 3500, gold: 4110 }), { 'pax-gold': 0.05, bitcoin: -0.1 }),
   initialBalance: 25_000,
   initialPositions: {
     'pax-gold': { units: 2, avgCost: 3200 },

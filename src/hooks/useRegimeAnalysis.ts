@@ -14,6 +14,7 @@ import {
 import { rollingCorrelationsAsync } from '@lib/workerClient';
 import { sparklinePrices } from '@lib/utils';
 import type { AnalysisHorizon, RegimeAnalysisResult } from '@/types';
+import { referenceGoldPrice } from '@lib/goldReference';
 
 const MAX_POINTS = 180; // downsample target for 1Y/MAX
 
@@ -42,12 +43,18 @@ export function useRegimeAnalysis(horizon: AnalysisHorizon): {
   const abortRef = useRef<AbortController | null>(null);
 
   const { days, interval } = HORIZON_PARAMS[horizon];
-  const endSpot = goldSpot?.price ?? prices['pax-gold']?.price ?? 3290;
+  const endSpot = referenceGoldPrice(goldSpot, prices);
 
   useEffect(() => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+
+    if (endSpot === null) {
+      setLoading(false);
+      setError('Live gold price unavailable — regime analysis waits for a spot or PAXG/XAUT quote.');
+      return;
+    }
 
     setLoading(true);
     setError(null);

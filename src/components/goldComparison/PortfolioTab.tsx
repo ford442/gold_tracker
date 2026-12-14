@@ -2,12 +2,20 @@ import { useMemo } from 'react';
 import { usePriceStore } from '@/store/priceStore';
 import { usePortfolioStore } from '@/store/portfolioStore';
 import { PORTFOLIO_COLUMNS } from './constants';
+import { referenceGoldPrice } from '@lib/goldReference';
+import { GoldPriceUnavailable } from './GoldPriceUnavailable';
 
 export function PortfolioTab() {
   const { prices, goldSpot } = usePriceStore();
+  const spotPrice = referenceGoldPrice(goldSpot, prices);
+  if (spotPrice === null) return <GoldPriceUnavailable />;
+  return <PortfolioTabBody spotPrice={spotPrice} />;
+}
+
+function PortfolioTabBody({ spotPrice }: { spotPrice: number }) {
+  const { prices, goldSpot } = usePriceStore();
   const { entries: portfolioEntries } = usePortfolioStore();
 
-  const spotPrice = goldSpot?.price ?? prices['pax-gold']?.price ?? 3290;
 
   const portfolioData = useMemo(() => {
     return portfolioEntries.map((entry) => {
@@ -97,7 +105,7 @@ export function PortfolioTab() {
                 ${spotPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })}
               </div>
               <div style={{ fontSize: 'var(--font-xs)', color: goldSpot?.change24h && goldSpot.change24h >= 0 ? 'var(--color-green)' : 'var(--color-red)' }}>
-                {goldSpot?.change24h !== undefined
+                {goldSpot && goldSpot.changesAvailable !== false
                   ? `${goldSpot.change24h >= 0 ? '▲ +' : '▼ '}${Math.abs(goldSpot.change24h).toFixed(2)}%`
                   : '—'}
               </div>

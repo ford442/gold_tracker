@@ -532,17 +532,11 @@ export function applyShocksToTicks(
 /**
  * Generate a basic multi-asset synthetic base series (used for scenario shocks
  * when no historical data is chosen). Simple GBM-style walks per asset with a
- * little shared noise for realism. Anchored to the provided basePrices.
+ * little shared noise for realism. Anchored to the provided basePrices (callers pass live prices; no defaults).
  */
 export function generateBaseScenarioTicks(
-  numTicks = 720,
-  basePrices: Record<string, number> = {
-    'pax-gold': 3280.5,
-    'tether-gold': 3284.2,
-    bitcoin: 97450,
-    ethereum: 3850,
-    gold: 3290,
-  }
+  numTicks: number,
+  basePrices: Record<string, number>,
 ): BacktestTick[] {
   const now = Date.now();
   const ticks: BacktestTick[] = [];

@@ -1,11 +1,19 @@
 import { useMemo } from 'react';
 import { usePriceStore } from '@/store/priceStore';
 import { GOLD_FORMS } from './constants';
+import { referenceGoldPrice } from '@lib/goldReference';
+import { GoldPriceUnavailable } from './GoldPriceUnavailable';
 
 export function PremiumsTab() {
   const { prices, goldSpot } = usePriceStore();
+  const spotPrice = referenceGoldPrice(goldSpot, prices);
+  if (spotPrice === null) return <GoldPriceUnavailable />;
+  return <PremiumsTabBody spotPrice={spotPrice} />;
+}
 
-  const spotPrice = goldSpot?.price ?? prices['pax-gold']?.price ?? 3290;
+function PremiumsTabBody({ spotPrice }: { spotPrice: number }) {
+  const { prices } = usePriceStore();
+
   const paxgPrice = prices['pax-gold']?.price;
   const xautPrice = prices['tether-gold']?.price;
 

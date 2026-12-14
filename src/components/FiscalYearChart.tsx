@@ -16,6 +16,7 @@ import {
   generateMockGoldHistory,
   type FiscalCalendarId,
 } from '@lib/fiscalYear';
+import { referenceGoldPrice } from '@lib/goldReference';
 
 function CalendarToggle({
   label,
@@ -62,7 +63,6 @@ function CalendarToggle({
 }
 
 export function FiscalYearChart() {
-  const { goldSpot, prices } = usePriceStore();
 
   const [history, setHistory] = useState<[number, number][]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -76,27 +76,52 @@ export function FiscalYearChart() {
     const controller = new AbortController();
     abortRef.current?.abort();
     abortRef.current = controller;
+    let unsubscribe: (() => void) | null = null;
     setIsLoading(true);
+
+    // Estimated history is anchored to the live gold reference (never a hardcoded
+    // level); if no live price is loaded yet, wait for the first one.
+    const fallBackToEstimate = () => {
+      setIsEstimated(true);
+      setIsLoading(false);
+      const anchor = () => {
+        const s = usePriceStore.getState();
+        return referenceGoldPrice(s.goldSpot, s.prices);
+      };
+      const now = anchor();
+      if (now !== null) {
+        setHistory(generateMockGoldHistory(now));
+        return;
+      }
+      setHistory([]);
+      unsubscribe = usePriceStore.subscribe(() => {
+        const p = anchor();
+        if (p === null) return;
+        unsubscribe?.();
+        unsubscribe = null;
+        setHistory(generateMockGoldHistory(p));
+      });
+    };
 
     getMarketChartSeries('pax-gold', 'max', 'daily', { signal: controller.signal })
       .then((series) => {
         if (series.length >= 730) {
           setHistory(series);
           setIsEstimated(false);
+          setIsLoading(false);
         } else {
-          setHistory(generateMockGoldHistory(goldSpot?.price ?? prices['pax-gold']?.price ?? 3290));
-          setIsEstimated(true);
+          fallBackToEstimate();
         }
-        setIsLoading(false);
       })
       .catch((err) => {
         if (err instanceof Error && err.name === 'AbortError') return;
-        setHistory(generateMockGoldHistory(goldSpot?.price ?? 3290));
-        setIsEstimated(true);
-        setIsLoading(false);
+        fallBackToEstimate();
       });
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      unsubscribe?.();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

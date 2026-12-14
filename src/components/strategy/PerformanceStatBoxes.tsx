@@ -178,7 +178,7 @@ export function PerformanceStatBoxes({ result, isLab, lastScenarioResult, goldPr
           >
             <div style={{ color: 'var(--color-muted)' }}>Final gold oz (est.)</div>
             <div style={{ fontWeight: 700, color: 'var(--color-gold)' }}>
-              {((lastScenarioResult.finalBalance * 0.55) / (goldPrice || 3290)).toFixed(4)} oz sleeve
+              {goldPrice ? `${((lastScenarioResult.finalBalance * 0.55) / goldPrice).toFixed(4)} oz sleeve` : '— (no live gold price)'}
             </div>
           </div>
         </div>
