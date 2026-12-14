@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchLiveNews, type FetchNewsResult } from '@/services/newsService';
 import type { NewsItem } from '@/types';
+import { useDataSourcesStore } from '@/store/dataSourcesStore';
 
 const NEWS_INTERVAL = 300000; // 5 min
 
@@ -21,6 +22,7 @@ export function useNews() {
 
       if (!result.isMock) {
         lastLiveRef.current = result;
+        useDataSourcesStore.getState().setNewsSources(result.sources);
       } else if (lastLiveRef.current) {
         setNews(lastLiveRef.current.items);
         setLastFetched(lastLiveRef.current.fetchedAt);

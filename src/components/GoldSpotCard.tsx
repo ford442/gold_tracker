@@ -107,12 +107,18 @@ export function GoldSpotCard({ data }: Props) {
       </div>
 
       <div style={{ display: 'flex', gap: '8px', fontSize: 'var(--font-sm)', position: 'relative', zIndex: 2 }}>
+        {data.changesAvailable === false ? (
+          <span style={{ color: 'var(--color-muted)', fontSize: 'var(--font-xs)' }}>24h / 7d change n/a — live spot feed</span>
+        ) : (
+          <>
         <span className={`change-chip ${isPositive ? 'change-chip-green' : 'change-chip-red'}`}>
           {isPositive ? '↑' : '↓'} 24h {formatPercent(data.change24h)}
         </span>
         <span className={`change-chip ${data.change7d >= 0 ? 'change-chip-green' : 'change-chip-red'}`}>
           {data.change7d >= 0 ? '↑' : '↓'} 7d {formatPercent(data.change7d)}
         </span>
+          </>
+        )}
       </div>
 
       {sparkData.length > 1 && (

@@ -23,6 +23,10 @@ export interface GoldSpot {
   sparkline: SparklinePoint[];
   /** True when price/sparkline are simulated (no live Metalprice feed). */
   isMock?: boolean;
+  /** Upstream that served this quote (e.g. 'gold-api', 'metalpriceapi'). */
+  source?: string;
+  /** False when the feed gives no history, so change24h/change7d are not known. */
+  changesAvailable?: boolean;
 }
 
 export interface MetalSpot {
@@ -34,6 +38,10 @@ export interface MetalSpot {
   change7d: number;    // % change
   unit: string;        // "USD/oz"
   sparkline: SparklinePoint[];
+  /** Upstream that served this quote. */
+  source?: string;
+  /** False when the feed gives no history, so change24h/change7d are not known. */
+  changesAvailable?: boolean;
 }
 
 export type CorrelationPeriod = '1h' | '1d' | '7d' | '30d';

@@ -1,7 +1,7 @@
 import { useEffect, useCallback, useRef } from 'react';
 import { usePriceStore } from '@/store/priceStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { fetchCryptoPrices, fetchSpotGold, fetchOtherMetals } from '@lib/api';
+import { fetchCryptoPrices, fetchSpotMetals, type SpotMetalsResult } from '@lib/api';
 import { loadPriceSnapshot, savePriceSnapshot } from '@lib/priceSnapshot';
 import { DASHBOARD_PRICE_ASSET_IDS } from '@lib/assets';
 import { recordObservabilityEvent } from '@lib/observability';
@@ -13,6 +13,14 @@ import {
 
 const POLL_INTERVAL = 60_000;
 const METALS_POLL_INTERVAL = 60_000;
+
+/** Write metals to the store; a failed poll keeps the last real quote rather than blanking it. */
+function applyMetals(result: SpotMetalsResult): void {
+  const store = usePriceStore.getState();
+  if (result.gold) store.setGoldSpot(result.gold);
+  if (result.others.length > 0) store.setOtherMetals(result.others);
+  if (result.source) store.setMetalsSource(result.source);
+}
 
 function applySnapshotIfAvailable(): boolean {
   const snapshot = loadPriceSnapshot();
@@ -26,8 +34,6 @@ export function useGoldPrices() {
   const {
     setPrices,
     patchPrices,
-    setGoldSpot,
-    setOtherMetals,
     setLoading,
     setError,
     setIsMockData,
@@ -45,40 +51,37 @@ export function useGoldPrices() {
     if (!navigator.onLine) return;
     const start = performance.now();
     try {
-      const [gold, metals] = await Promise.all([
-        fetchSpotGold(import.meta.env.VITE_METALPRICE_API_KEY),
-        fetchOtherMetals(import.meta.env.VITE_METALPRICE_API_KEY),
-      ]);
-      setGoldSpot(gold);
-      setOtherMetals(metals);
+      const metals = await fetchSpotMetals(import.meta.env.VITE_METALPRICE_API_KEY);
+      applyMetals(metals);
       const state = usePriceStore.getState();
       savePriceSnapshot({
         prices: state.prices,
-        goldSpot: gold,
-        otherMetals: metals,
+        goldSpot: state.goldSpot,
+        otherMetals: state.otherMetals,
         isMockData: state.isMockData,
       });
       recordObservabilityEvent({
         kind: 'price_fetch',
-        severity: 'info',
-        ok: true,
-        source: 'metalprice',
+        severity: metals.gold ? 'info' : 'warn',
+        ok: metals.gold !== null,
+        source: metals.source ?? 'metals-unavailable',
         action: 'poll',
         latencyMs: performance.now() - start,
-        detail: `Spot metals updated: gold $${gold.price.toFixed(2)}`,
-        meta: { isMock: Boolean(gold.isMock) },
+        detail: metals.gold
+          ? `Spot metals updated: gold $${metals.gold.price.toFixed(2)} (${metals.source})`
+          : 'Spot metals unavailable from every source; retaining previous values',
       });
     } catch {
       recordObservabilityEvent({
         kind: 'price_fetch',
         severity: 'warn',
         ok: false,
-        source: 'metalprice',
+        source: 'metals',
         action: 'poll',
         detail: 'Spot metals poll failed; retaining previous snapshot',
       });
     }
-  }, [setGoldSpot, setOtherMetals]);
+  }, []);
 
   const bootstrapRest = useCallback(async () => {
     const mode = modeRef.current;
@@ -114,26 +117,22 @@ export function useGoldPrices() {
     setLoading(true);
     const start = performance.now();
     try {
-      const [prices, gold, metals] = await Promise.all([
+      const [prices, metals] = await Promise.all([
         fetchCryptoPrices(),
-        fetchSpotGold(import.meta.env.VITE_METALPRICE_API_KEY),
-        fetchOtherMetals(import.meta.env.VITE_METALPRICE_API_KEY),
+        fetchSpotMetals(import.meta.env.VITE_METALPRICE_API_KEY),
       ]);
-      const isMock =
-        ('__mock' in prices && prices.__mock === true) ||
-        ('__mock' in gold && gold.__mock === true) ||
-        gold.isMock === true;
+      const isMock = '__mock' in prices && prices.__mock === true;
       isMockRef.current = isMock;
       setIsMockData(isMock);
       setPrices(prices);
-      setGoldSpot(gold);
-      setOtherMetals(metals);
+      applyMetals(metals);
       setError(null);
+      const gold = usePriceStore.getState().goldSpot;
 
       savePriceSnapshot({
         prices,
         goldSpot: gold,
-        otherMetals: metals,
+        otherMetals: usePriceStore.getState().otherMetals,
         isMockData: isMock,
       });
 
@@ -142,10 +141,10 @@ export function useGoldPrices() {
         kind: 'price_fetch',
         severity: 'info',
         ok: true,
-        source: isMock ? 'mock-rest' : 'coingecko+metalprice',
+        source: `${isMock ? 'mock-crypto' : 'coingecko'}+${metals.source ?? 'metals-unavailable'}`,
         action: 'poll',
         latencyMs: performance.now() - start,
-        detail: `REST price poll: ${cryptoCount} crypto assets, spot gold $${gold.price.toFixed(2)} (${isMock ? 'mock' : 'live'})`,
+        detail: `REST price poll: ${cryptoCount} crypto assets, spot gold ${gold ? `$${gold.price.toFixed(2)}` : 'unavailable'} (crypto ${isMock ? 'mock' : 'live'}, metals ${metals.source ?? 'unavailable'})`,
         meta: { isMock, cryptoCount },
       });
     } catch (err) {
@@ -165,7 +164,7 @@ export function useGoldPrices() {
     } finally {
       setLoading(false);
     }
-  }, [setPrices, setGoldSpot, setOtherMetals, setLoading, setError, setIsMockData, setTransportMeta]);
+  }, [setPrices, setLoading, setError, setIsMockData, setTransportMeta]);
 
   const stopTransport = useCallback(() => {
     transportRef.current?.stop();

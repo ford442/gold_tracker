@@ -8,6 +8,7 @@ import { ChartSkeleton } from '@/components/LoadingSkeleton';
 import { pearsonCorrelation } from '@lib/utils';
 import { formatChartLabel } from '@lib/chartFormatters';
 import { getMarketChartSeries } from '@lib/marketCache';
+import { referenceGoldPrice } from '@lib/goldReference';
 import type { ChartRange } from '@/types';
 import {
   OVERLAY_INSTRUMENTS,
@@ -21,6 +22,7 @@ import { InstrumentToggle } from './InstrumentToggle';
 
 export function OverlayTab() {
   const { prices, goldSpot } = usePriceStore();
+  const liveGold = referenceGoldPrice(goldSpot, prices);
 
   const [range, setRange] = useState<ChartRange>('1M');
   const [activeInstruments, setActiveInstruments] = useState<Set<InstrumentId>>(
@@ -67,10 +69,13 @@ export function OverlayTab() {
     }
 
     const pointCount = days === 'max' ? 365 : parseInt(days) * (interval === 'hourly' ? 24 : 1);
-    const spotBase = goldSpot?.price ?? 3290;
-    results['spot-gold'] = generateMockGoldHistory(spotBase, Math.min(pointCount, 720));
+    // Spot history is synthesized, anchored to the live reference — skipped when no live gold price is loaded.
+    const spotBase = liveGold;
+    if (spotBase !== null) {
+      results['spot-gold'] = generateMockGoldHistory(spotBase, Math.min(pointCount, 720));
+    }
 
-    const refSeries = results['spot-gold'];
+    const refSeries = results['spot-gold'] ?? results['pax-gold'] ?? Object.values(results)[0];
     if (!refSeries || refSeries.length < 2) {
       setOverlayError('Insufficient data to render chart');
       setOverlayLoading(false);
@@ -117,7 +122,7 @@ export function OverlayTab() {
 
     setOverlayData(merged);
     setOverlayLoading(false);
-  }, [goldSpot?.price, prices]);
+  }, [liveGold, prices]);
 
   useEffect(() => {
     // fetchOverlayData sets loading state as it kicks off the async load — the

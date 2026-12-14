@@ -10,6 +10,8 @@ interface PriceStore {
   isLoading: boolean;
   error: string | null;
   isMockData: boolean;
+  /** Upstream that served the current spot metals this session (null = none fetched live). */
+  metalsSource: string | null;
   /** True when current prices were restored from localStorage snapshot. */
   isFromCache: boolean;
   /** Timestamp of the snapshot used when isFromCache is true. */
@@ -20,6 +22,7 @@ interface PriceStore {
   patchPrices: (patches: Record<string, { price: number }>) => void;
   setGoldSpot: (spot: GoldSpot) => void;
   setOtherMetals: (metals: MetalSpot[]) => void;
+  setMetalsSource: (source: string | null) => void;
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
   setIsMockData: (isMock: boolean) => void;
@@ -41,6 +44,7 @@ export const usePriceStore = create<PriceStore>((set) => ({
   isLoading: false,
   error: null,
   isMockData: false,
+  metalsSource: null,
   isFromCache: false,
   snapshotSavedAt: null,
   transportKind: 'poll',
@@ -54,6 +58,7 @@ export const usePriceStore = create<PriceStore>((set) => ({
   }),
   setGoldSpot: (goldSpot) => set({ goldSpot }),
   setOtherMetals: (otherMetals) => set({ otherMetals }),
+  setMetalsSource: (metalsSource) => set({ metalsSource }),
   setLoading: (isLoading) => set({ isLoading }),
   setError: (error) => set({ error, isLoading: false }),
   setIsMockData: (isMockData) => set({ isMockData }),

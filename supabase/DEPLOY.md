@@ -44,6 +44,7 @@ supabase link --project-ref your-project-ref
 supabase functions deploy store-key
 supabase functions deploy place-trade
 supabase functions deploy test-connection
+supabase functions deploy metals-proxy   # spot XAU/XAG/XPT/XPD; optional secret: METALPRICE_API_KEY
 supabase functions deploy fetch-news
 supabase functions deploy coingecko-proxy
 

@@ -134,6 +134,8 @@ export default defineConfig({
         'src/lib/exchanges.ts',
         'shared/registry.ts',
         'shared/coingeckoProxy.ts',
+        'shared/metalsProxy.ts',
+        'src/lib/metalsClient.ts',
         'src/lib/marketCache.ts',
         'src/lib/coingeckoClient.ts',
         'src/lib/priceTransport.ts',

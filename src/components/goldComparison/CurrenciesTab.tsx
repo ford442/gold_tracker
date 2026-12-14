@@ -2,11 +2,19 @@ import { useMemo } from 'react';
 import { usePriceStore } from '@/store/priceStore';
 import { CURRENCIES } from './constants';
 import { formatCurrencyAmount } from './helpers';
+import { referenceGoldPrice } from '@lib/goldReference';
+import { GoldPriceUnavailable } from './GoldPriceUnavailable';
 
 export function CurrenciesTab() {
   const { prices, goldSpot } = usePriceStore();
+  const spotPrice = referenceGoldPrice(goldSpot, prices);
+  if (spotPrice === null) return <GoldPriceUnavailable />;
+  return <CurrenciesTabBody spotPrice={spotPrice} />;
+}
 
-  const spotPrice = goldSpot?.price ?? prices['pax-gold']?.price ?? 3290;
+function CurrenciesTabBody({ spotPrice }: { spotPrice: number }) {
+  const { goldSpot } = usePriceStore();
+
 
   const currencyData = useMemo(() => {
     return CURRENCIES.map((c) => ({

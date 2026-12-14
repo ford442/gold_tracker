@@ -17,6 +17,7 @@ import { usePortfolioStore } from '@/store/portfolioStore';
 import { usePriceStore } from '@/store/priceStore';
 import { useFidelityScores } from '@/hooks/useFidelityScores';
 import { BUILT_IN_SCENARIOS } from '@components/strategy/constants';
+import { referenceGoldPrice } from '@lib/goldReference';
 
 function withRegimeOnTicks(
   ticks: BacktestTick[],
@@ -58,7 +59,7 @@ export function useStrategyBacktest() {
   const { entries: portfolioEntries } = usePortfolioStore();
   const { prices: priceMap, goldSpot } = usePriceStore();
   const fidelitySnapshot = useFidelityScores();
-  const goldPrice = goldSpot?.price ?? null;
+  const goldPrice = referenceGoldPrice(goldSpot, priceMap);
 
   const isLab = scenarioMode === 'lab';
   const activeCostModel = EXCHANGE_COST_PRESETS[costModelPreset];
@@ -73,7 +74,7 @@ export function useStrategyBacktest() {
   }, [isLab, selectedScenario, customShocks]);
 
   function getCurrentPriceForId(assetId: string): number {
-    if (assetId === 'gold' || assetId === 'XAU') return goldPrice || 3290;
+    if (assetId === 'gold' || assetId === 'XAU') return goldPrice ?? 0;
     if (assetId === 'usd-coin' || assetId === 'USDC') return 1;
     return priceMap[assetId]?.price ?? 0;
   }
@@ -185,16 +186,22 @@ export function useStrategyBacktest() {
           } else {
             setHistoricalFallbackNotice(null);
           }
-          const goldBase = goldPrice || 3290;
-          baseTicks = fetchRes.ticks.map((t) => ({
-            ...t,
-            prices: {
-              ...t.prices,
-              gold: t.prices['pax-gold'] || goldBase,
-            },
-          }));
+          baseTicks = fetchRes.ticks.map((t) => {
+            const gold = t.prices['pax-gold'] || goldPrice;
+            return gold ? { ...t, prices: { ...t.prices, gold } } : t;
+          });
         } else {
-          baseTicks = generateBaseScenarioTicks(720);
+          // Synthetic walk anchored to live prices only — never to hardcoded levels.
+          const basePrices: Record<string, number> = {};
+          for (const id of ['pax-gold', 'tether-gold', 'bitcoin', 'ethereum']) {
+            const p = priceMap[id]?.price;
+            if (p && p > 0) basePrices[id] = p;
+          }
+          if (goldPrice) basePrices.gold = goldPrice;
+          if (!basePrices.gold) {
+            throw new Error('Live gold price unavailable — cannot anchor a synthetic scenario.');
+          }
+          baseTicks = generateBaseScenarioTicks(720, basePrices);
           setHistoricalFallbackNotice(null);
         }
 
@@ -247,7 +254,7 @@ export function useStrategyBacktest() {
       setIsRunning(false);
     }
   }, [
-    isRunning, isLab, strategyType, arbAsset1, arbAsset2, arbSpreadThreshold, arbTradeSize,
+    isRunning, isLab, priceMap, strategyType, arbAsset1, arbAsset2, arbSpreadThreshold, arbTradeSize,
     arbRegimeGateEnabled, regimeGateConfig,
     mrAsset, mrWindowSize, mrBuyThreshold, mrSellThreshold, mrTradeSize, mrStopLoss,
     initialBalance, setLastResult, setIsRunning, setLastScenarioResult,

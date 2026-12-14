@@ -123,12 +123,18 @@ function MetalCard({ metal }: MetalCardProps) {
 
       {/* Change chips */}
       <div style={{ display: 'flex', gap: '8px', fontSize: 'var(--font-sm)', position: 'relative', zIndex: 2, flexWrap: 'wrap' }}>
+        {metal.changesAvailable === false ? (
+          <span style={{ color: 'var(--color-muted)', fontSize: 'var(--font-xs)' }}>24h / 7d change n/a — live spot feed</span>
+        ) : (
+          <>
         <span className={`change-chip ${isPositive24h ? 'change-chip-green' : 'change-chip-red'}`}>
           {isPositive24h ? '↑' : '↓'} 24h {formatPercent(metal.change24h)}
         </span>
         <span className={`change-chip ${isPositive7d ? 'change-chip-green' : 'change-chip-red'}`}>
           {isPositive7d ? '↑' : '↓'} 7d {formatPercent(metal.change7d)}
         </span>
+          </>
+        )}
       </div>
 
       {/* Sparkline */}
@@ -375,14 +381,14 @@ export function PreciousMetalsPanel() {
                       {formatPrice(goldSpot.price)}
                     </td>
                     <td style={{ padding: '9px 10px', textAlign: 'right' }}>
-                      <span className={`change-chip ${goldSpot.change24h >= 0 ? 'change-chip-green' : 'change-chip-red'}`}>
-                        {formatPercent(goldSpot.change24h)}
-                      </span>
+                      {goldSpot.changesAvailable === false ? <span style={{ color: 'var(--color-muted)' }}>—</span> : (
+                      <span className={`change-chip ${goldSpot.change24h >= 0 ? 'change-chip-green' : 'change-chip-red'}`}>{formatPercent(goldSpot.change24h)}</span>
+                      )}
                     </td>
                     <td style={{ padding: '9px 10px', textAlign: 'right' }}>
-                      <span className={`change-chip ${goldSpot.change7d >= 0 ? 'change-chip-green' : 'change-chip-red'}`}>
-                        {formatPercent(goldSpot.change7d)}
-                      </span>
+                      {goldSpot.changesAvailable === false ? <span style={{ color: 'var(--color-muted)' }}>—</span> : (
+                      <span className={`change-chip ${goldSpot.change7d >= 0 ? 'change-chip-green' : 'change-chip-red'}`}>{formatPercent(goldSpot.change7d)}</span>
+                      )}
                     </td>
                     <td style={{ padding: '9px 10px', textAlign: 'right', color: 'var(--color-muted)', fontSize: 'var(--font-xs)' }}>
                       —
@@ -403,14 +409,14 @@ export function PreciousMetalsPanel() {
                         {formatPrice(m.price)}
                       </td>
                       <td style={{ padding: '9px 10px', textAlign: 'right' }}>
-                        <span className={`change-chip ${m.change24h >= 0 ? 'change-chip-green' : 'change-chip-red'}`}>
-                          {formatPercent(m.change24h)}
-                        </span>
+                        {m.changesAvailable === false ? <span style={{ color: 'var(--color-muted)' }}>—</span> : (
+                        <span className={`change-chip ${m.change24h >= 0 ? 'change-chip-green' : 'change-chip-red'}`}>{formatPercent(m.change24h)}</span>
+                        )}
                       </td>
                       <td style={{ padding: '9px 10px', textAlign: 'right' }}>
-                        <span className={`change-chip ${m.change7d >= 0 ? 'change-chip-green' : 'change-chip-red'}`}>
-                          {formatPercent(m.change7d)}
-                        </span>
+                        {m.changesAvailable === false ? <span style={{ color: 'var(--color-muted)' }}>—</span> : (
+                        <span className={`change-chip ${m.change7d >= 0 ? 'change-chip-green' : 'change-chip-red'}`}>{formatPercent(m.change7d)}</span>
+                        )}
                       </td>
                       <td style={{ padding: '9px 10px', textAlign: 'right', color: 'var(--color-muted)', fontVariantNumeric: 'tabular-nums', fontSize: 'var(--font-xs)' }}>
                         {ratio !== null ? `1:${ratio.toFixed(1)}` : '—'}

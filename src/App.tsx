@@ -16,6 +16,7 @@ import {
 } from '@lib/appSections';
 import { lazyNamed } from '@lib/lazyNamed';
 import { clearMarketCache } from '@lib/marketCache';
+import { DataAttribution } from './components/DataAttribution';
 
 const SettingsModal = lazyNamed(
   () => import('@components/SettingsModal'),
@@ -168,7 +169,7 @@ function App() {
 
       <footer className="app-footer" role="contentinfo">
         <div style={{ marginBottom: '6px', letterSpacing: '0.02em' }}>
-          Data: CoinGecko · MetalPrice API · News (live via Supabase · mock offline) · Auto-refresh every 60s
+          <DataAttribution />
         </div>
         <div style={{ fontSize: '0.68rem', opacity: 0.6 }}>
           Not financial advice · Keys: 1–5 sections · ← → navigate · D theme · R refresh · S settings

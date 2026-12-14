@@ -46,7 +46,7 @@ GoldTrackr is a real-time gold and cryptocurrency dashboard that tracks PAXG, XA
 | API | Purpose | Fallback |
 |-----|---------|----------|
 | CoinGecko | Crypto prices (PAXG, XAUT, BTC, ETH, BCH) + historical market charts — via `coingecko-proxy` Edge Function when Supabase is configured, else direct | Mock data |
-| MetalPrice | Spot gold prices | Mock data |
+| gold-api.com / MetalPrice | Spot XAU/XAG/XPT/XPD via `metals-proxy` Edge Function (MetalPrice when `METALPRICE_API_KEY` secret set, else keyless gold-api.com); direct gold-api.com without Supabase | **None** — no mock metals; cards show unavailable |
 | Kitco RSS (via Edge) | Gold-related news | `fetch-news` Edge Function; mock news when Supabase absent |
 | Coinbase (CDP) | Trading execution + account balances | N/A |
 | Kraken | Trading execution (direct PAXG/XAUT pair) | N/A |
@@ -200,6 +200,7 @@ goldtracker/
 │   │   ├── store-key/index.ts      # Encrypt & store exchange API keys (AES-GCM)
 │   │   ├── place-trade/index.ts    # Execute trades on Coinbase/Kraken (jose library)
 │   │   ├── fetch-news/index.ts     # Server-side RSS aggregation for Markets news
+│   │   ├── metals-proxy/index.ts   # Spot metals proxy (I/O shell over shared/metalsProxy.ts); holds METALPRICE_API_KEY
 │   │   ├── coingecko-proxy/index.ts # Cached, CORS-safe CoinGecko proxy (I/O shell over shared/coingeckoProxy.ts); holds COINGECKO_API_KEY
 │   │   ├── test-connection/index.ts # Test exchange connectivity
 │   │   └── _shared/                # registry.ts + coingeckoProxy.ts re-export shared/*.ts for Deno
@@ -598,7 +599,7 @@ See `supabase/DEPLOY.md` for complete instructions.
 supabase secrets set ENCRYPTION_KEY=$(openssl rand -hex 32)
 
 # Deploy functions
-supabase functions deploy store-key place-trade test-connection
+supabase functions deploy store-key place-trade test-connection metals-proxy
 ```
 
 ## Security Considerations
@@ -660,6 +661,7 @@ Component-level tests are still out of scope; for other UI checks:
 - Always handle both local and server-secure modes in trading-related components
 - Always handle both Coinbase and Kraken exchanges where applicable
 - **Exchange registry.** Canonical venue data lives in `shared/exchanges.json` + `shared/registry.ts` (unit-tested). `lib/exchanges.ts` is the Vite facade; Edge Functions import `supabase/functions/_shared/registry.ts` (re-export). To add a venue, edit `shared/exchanges.json` first. Fees must not be re-hardcoded — `strategyEngine` cost presets, `krakenApi` savings, and `paperTrade` fees all derive from `takerFeeBps`/`roundTripPaxgXautFeeBps`. Network execution goes through `executeOrderWithLifecycle` → `ExchangeAdapter` in `lib/exchangeAdapters.ts` — UI must not import `coinbaseTrader` directly. `settingsStore.Exchange` is typed from `LiveTradingExchangeId`. Gemini is quote-only (`canTrade: false`) until an adapter ships.
+- **Spot metals go through `lib/metalsClient.ts` → `fetchSpotMetals` in `api.ts`.** No hardcoded/mock gold or metal prices anywhere: when no live quote exists, show "unavailable". For a gold reference use `referenceGoldPrice(goldSpot, prices)` (`lib/goldReference.ts`: spot → PAXG → XAUT → null). gold-api.com has no history, so `changesAvailable: false` hides 24h/7d chips. Footer credits come from `DataAttribution` and name only upstreams that actually answered.
 - The strategy engine is pure TypeScript with no React imports — keep it that way
 - Coinbase balance sync integrates with the portfolio store via `syncCoinbaseBalances`
 - **News path.** `useNews` → `services/newsService.fetchLiveNews` invokes the `fetch-news` Edge Function when Supabase is configured; otherwise mock/demo items (legacy `api.fetchGoldNews` delegates here). `NewsFeed` shows source badges and mock indicator.

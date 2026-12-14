@@ -21,6 +21,8 @@ rg "useOrderReconciliation|OrderHistoryPanel" src/
 | CoinGecko client (proxy routing, backoff, cooldown) | `src/lib/coingeckoClient.ts` | `lib/api.ts` (`fetchCryptoPrices`, `fetchMarketChartSeries`) → `useGoldPrices`, `marketCache` |
 | CoinGecko proxy core (pure) | `shared/coingeckoProxy.ts` | `supabase/functions/coingecko-proxy/index.ts` via `_shared/coingeckoProxy.ts` |
 | CoinGecko proxy Edge Function | `supabase/functions/coingecko-proxy/index.ts` | `coingeckoClient` (default route when Supabase is configured) |
+| Spot metals client (XAU/XAG/XPT/XPD, no mock fallback) | `src/lib/metalsClient.ts` | `lib/api.ts` (`fetchSpotMetals`) → `useGoldPrices` |
+| Metals proxy core (pure) + Edge Function | `shared/metalsProxy.ts`, `supabase/functions/metals-proxy/index.ts` | `metalsClient` (default route when Supabase is configured) |
 | Venue quote fanout | `src/lib/venueQuoteFanout.ts` | `useVenueQuotes`, `GlobalArbitrageMonitor` |
 
 ## Execution plane
