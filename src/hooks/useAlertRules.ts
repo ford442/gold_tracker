@@ -10,6 +10,7 @@ import {
 } from '@lib/alertRules';
 import { showBrowserNotification } from '@lib/alertNotifications';
 import { useFidelityScores } from '@/hooks/useFidelityScores';
+import { useDataProvenance } from '@/hooks/useDataProvenance';
 
 /**
  * Evaluates persisted user alert rules against live price/regime data.
@@ -21,8 +22,15 @@ export function useAlertRules() {
   const { addAlert } = useAlertStore();
   const prevPricesRef = useRef<Record<string, number>>({});
   const fidelitySnapshot = useFidelityScores();
+  const { signalsAllowed } = useDataProvenance();
 
   useEffect(() => {
+    // Rules must never fire on simulated/cached prices. Previous-price memory is cleared
+    // so the first live tick isn't compared against a made-up value.
+    if (!signalsAllowed) {
+      prevPricesRef.current = {};
+      return;
+    }
     const enabledRules = rules.filter((r) => r.enabled);
     if (enabledRules.length === 0) return;
 
@@ -75,5 +83,5 @@ export function useAlertRules() {
       if (data?.price) nextPrev[id] = data.price;
     }
     prevPricesRef.current = nextPrev;
-  }, [prices, goldSpot, fidelitySnapshot, rules, lastFiredAt, setLastFired, addAlert]);
+  }, [signalsAllowed, prices, goldSpot, fidelitySnapshot, rules, lastFiredAt, setLastFired, addAlert]);
 }

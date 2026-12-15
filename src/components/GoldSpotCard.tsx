@@ -2,6 +2,8 @@ import { AreaChart, Area, ResponsiveContainer } from 'recharts';
 import type { GoldSpot } from '@/types';
 import { formatPrice, formatPercent } from '@lib/utils';
 import { usePriceFlash } from '@/hooks/usePriceFlash';
+import { useDataProvenance } from '@/hooks/useDataProvenance';
+import { PriceStamp } from './PriceStamp';
 
 interface Props {
   data: GoldSpot;
@@ -9,6 +11,12 @@ interface Props {
 
 export function GoldSpotCard({ data }: Props) {
   const flash = usePriceFlash(data.price);
+  const provenance = useDataProvenance();
+  // Spot metals are fetched separately from crypto, so simulated crypto does not
+  // make a real spot quote simulated — but a mock quote or a saved snapshot is not live.
+  const notLive = data.isMock === true || provenance.isCached;
+  const badge = data.isMock ? 'Simulated' : provenance.isCached ? 'Cached' : 'Live';
+  const grey = notLive ? ' sim-grey' : '';
   const isPositive = data.change24h >= 0;
   const sparkData = data.sparkline.slice(-24).map((p) => ({ price: p.price }));
 
@@ -80,19 +88,19 @@ export function GoldSpotCard({ data }: Props) {
           </div>
         </div>
         <span 
-          className={`badge ${data.isMock ? 'badge-red' : 'badge-gold'}`}
+          className={`badge ${notLive ? 'badge-red' : 'badge-gold'}`}
           style={{ 
             fontSize: '0.6rem',
             textTransform: 'uppercase',
             letterSpacing: '0.08em',
           }}
         >
-          {data.isMock ? 'Simulated' : 'Live'}
+          {badge}
         </span>
       </div>
 
       <div 
-        className={`mono-num${flash === 'up' ? ' flash-up' : flash === 'down' ? ' flash-down' : ''}`}
+        className={`mono-num${flash === 'up' ? ' flash-up' : flash === 'down' ? ' flash-down' : ''}${grey}`}
         style={{ 
           fontSize: 'var(--font-2xl)', 
           fontWeight: 800, 
@@ -106,7 +114,9 @@ export function GoldSpotCard({ data }: Props) {
         {formatPrice(data.price)}
       </div>
 
-      <div style={{ display: 'flex', gap: '8px', fontSize: 'var(--font-sm)', position: 'relative', zIndex: 2 }}>
+      <PriceStamp item={data} kind="spot" />
+
+      <div className={grey.trim()} style={{ display: 'flex', gap: '8px', fontSize: 'var(--font-sm)', position: 'relative', zIndex: 2 }}>
         {data.changesAvailable === false ? (
           <span style={{ color: 'var(--color-muted)', fontSize: 'var(--font-xs)' }}>24h / 7d change n/a — live spot feed</span>
         ) : (

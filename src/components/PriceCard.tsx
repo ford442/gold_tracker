@@ -3,6 +3,8 @@ import type { PriceData } from '@/types';
 import { assetIcon, isGoldToken } from '@lib/assets';
 import { formatPrice, formatPercent } from '@lib/utils';
 import { usePriceFlash } from '@/hooks/usePriceFlash';
+import { useDataProvenance } from '@/hooks/useDataProvenance';
+import { PriceStamp } from './PriceStamp';
 
 interface Props {
   data: PriceData;
@@ -12,10 +14,12 @@ interface Props {
 // Asset icons mapping — see src/lib/assets.ts
 export function PriceCard({ data, goldPrice }: Props) {
   const flash = usePriceFlash(data.price);
+  const { greyOut } = useDataProvenance();
+  const grey = greyOut ? ' sim-grey' : '';
   const isPositive24h = data.change24h >= 0;
   const isPositive7d = data.change7d >= 0;
   const isGoldTokenAsset = isGoldToken(data.id);
-  const premium = isGoldTokenAsset && goldPrice ? ((data.price - goldPrice) / goldPrice) * 100 : null;
+  const premium = isGoldTokenAsset && goldPrice && !greyOut ? ((data.price - goldPrice) / goldPrice) * 100 : null;
 
   const sparkData = data.sparkline.slice(-24).map((p) => ({ price: p.price }));
   const icon = assetIcon(data.id);
@@ -80,7 +84,7 @@ export function PriceCard({ data, goldPrice }: Props) {
 
       {/* Price — bold and dominant, monospaced for precision */}
       <div 
-        className={`mono-num${flash === 'up' ? ' flash-up' : flash === 'down' ? ' flash-down' : ''}`}
+        className={`mono-num${flash === 'up' ? ' flash-up' : flash === 'down' ? ' flash-down' : ''}${grey}`}
         style={{ 
           fontSize: '1.55rem', 
           fontWeight: 800, 
@@ -93,8 +97,10 @@ export function PriceCard({ data, goldPrice }: Props) {
         {formatPrice(data.price)}
       </div>
 
+      <PriceStamp item={data} />
+
       {/* Change chips */}
-      <div style={{ display: 'flex', gap: '6px', position: 'relative', zIndex: 2 }}>
+      <div className={grey.trim()} style={{ display: 'flex', gap: '6px', position: 'relative', zIndex: 2 }}>
         <span className={`change-chip ${isPositive24h ? 'change-chip-green' : 'change-chip-red'}`}>
           {isPositive24h ? '↑' : '↓'} 24h {formatPercent(data.change24h)}
         </span>
@@ -105,7 +111,7 @@ export function PriceCard({ data, goldPrice }: Props) {
 
       {/* Sparkline */}
       {sparkData.length > 1 && (
-        <div style={{ height: '48px', width: '100%', marginTop: '2px', position: 'relative', zIndex: 2 }} aria-hidden="true">
+        <div className={grey.trim()} style={{ height: '48px', width: '100%', marginTop: '2px', position: 'relative', zIndex: 2 }} aria-hidden="true">
           <ResponsiveContainer width="100%" height={48}>
             <AreaChart data={sparkData}>
               <defs>

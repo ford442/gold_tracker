@@ -17,9 +17,12 @@ test.describe('markets — global arbitrage monitor', () => {
 
     await expect(page.getByText('MOCK', { exact: true }).first()).toBeVisible();
 
-    const executeBtn = page.getByRole('button', { name: /DRY RUN ARB|EXECUTE ARB/i });
+    // Mock quotes must never be actionable: the trust label says MOCK and execution is off.
+    await expect(page.getByTestId('arb-trust-label')).toHaveText('MOCK');
+    await expect(page.getByTestId('arb-suppressed-banner')).toContainText(/simulated quotes/i);
+    const executeBtn = page.getByRole('button', { name: /ARB DISABLED/i });
     await expect(executeBtn).toBeVisible();
-    await expect(executeBtn).toBeEnabled();
+    await expect(executeBtn).toBeDisabled();
 
     expect(errors, `unexpected page errors:\n${errors.join('\n')}`).toEqual([]);
   });

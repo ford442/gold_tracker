@@ -24,6 +24,7 @@ rg "useOrderReconciliation|OrderHistoryPanel" src/
 | Spot metals client (XAU/XAG/XPT/XPD, no mock fallback) | `src/lib/metalsClient.ts` | `lib/api.ts` (`fetchSpotMetals`) → `useGoldPrices` |
 | Metals proxy core (pure) + Edge Function | `shared/metalsProxy.ts`, `supabase/functions/metals-proxy/index.ts` | `metalsClient` (default route when Supabase is configured) |
 | Venue quote fanout | `src/lib/venueQuoteFanout.ts` | `useVenueQuotes`, `GlobalArbitrageMonitor` |
+| Data provenance (live / cached / mock trust, signal gating, per-price as-of + source) | `src/lib/dataProvenance.ts` | `useDataProvenance` → `DataProvenanceBanner`, `PriceStamp`, `Dashboard`, `useTradeSuggestions`, `useAlertRules`, `GlobalArbitrageMonitor` (via `useVenueQuotes`) |
 
 ## Execution plane
 

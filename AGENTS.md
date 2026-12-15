@@ -98,6 +98,8 @@ goldtracker/
 │   │   ├── GoldComparisonTools.tsx # Advanced 5-tab comparison (incl. Fidelity & Regimes tab; uses goldComparison/ folder)
 │   │   ├── RegimeLens.tsx          # Fidelity & Regimes tab content (scores, long matrix, rolling corr history, live deltas, NFA framing)
 │   │   ├── OfflineBanner.tsx       # PWA offline indicator
+│   │   ├── DataProvenanceBanner.tsx # Loud page-wide banner while prices are simulated
+│   │   ├── PriceStamp.tsx          # "as of HH:MM:SS · source" line under every displayed price
 │   │   ├── LazyPanel.tsx / SectionFallback.tsx / LoadingSkeleton.tsx # Lazy-load + skeleton helpers
 │   │   ├── sections/               # One-per-view shells (mounted lazily by App.tsx)
 │   │   │   ├── OverviewSection.tsx      # Dashboard + PreciousMetals + TradeSuggestions + ArbitrageAlerts
@@ -131,6 +133,7 @@ goldtracker/
 │   │   ├── useObservability.ts     # Diagnostics & health buffer telemetry subscription
 │   │   ├── useRiskContext.ts       # Pre-trade risk checks + portfolio price map for execution UIs
 │   │   ├── useVenueQuotes.ts       # Cross-venue PAXG/XAUT snapshots for global arb monitor
+│   │   ├── useDataProvenance.ts    # Live/cached/mock trust of the price store (labels, grey-out, signal gate)
 │   │   └── useCoinbaseBalances.ts  # Coinbase account balance polling (60s)
 │   ├── store/               # Zustand state stores
 │   │   ├── priceStore.ts           # Price data state (single source of truth)
@@ -171,6 +174,7 @@ goldtracker/
 │   │   ├── alertNotifications.ts   # Desktop notification helpers
 │   │   ├── observability.ts        # Pure 200-event telemetry ring buffer, PII/secret sanitizer, summary metrics
 │   │   ├── priceSnapshot.ts        # Offline price snapshot persistence (PWA)
+│   │   ├── dataProvenance.ts       # Pure live/cached/mock trust derivation, signal gating, venue-quote LIVE/MOCK label
 │   │   ├── appSections.ts          # Section registry (ids, labels, shortcuts, nav helpers)
 │   │   ├── lazyNamed.ts            # Named-export React.lazy helper
 │   │   ├── exchanges.ts            # Vite facade over shared/exchanges.json (fees, pairs, auth, capabilities)
@@ -662,6 +666,7 @@ Component-level tests are still out of scope; for other UI checks:
 - Always handle both Coinbase and Kraken exchanges where applicable
 - **Exchange registry.** Canonical venue data lives in `shared/exchanges.json` + `shared/registry.ts` (unit-tested). `lib/exchanges.ts` is the Vite facade; Edge Functions import `supabase/functions/_shared/registry.ts` (re-export). To add a venue, edit `shared/exchanges.json` first. Fees must not be re-hardcoded — `strategyEngine` cost presets, `krakenApi` savings, and `paperTrade` fees all derive from `takerFeeBps`/`roundTripPaxgXautFeeBps`. Network execution goes through `executeOrderWithLifecycle` → `ExchangeAdapter` in `lib/exchangeAdapters.ts` — UI must not import `coinbaseTrader` directly. `settingsStore.Exchange` is typed from `LiveTradingExchangeId`. Gemini is quote-only (`canTrade: false`) until an adapter ships.
 - **Spot metals go through `lib/metalsClient.ts` → `fetchSpotMetals` in `api.ts`.** No hardcoded/mock gold or metal prices anywhere: when no live quote exists, show "unavailable". For a gold reference use `referenceGoldPrice(goldSpot, prices)` (`lib/goldReference.ts`: spot → PAXG → XAUT → null). gold-api.com has no history, so `changesAvailable: false` hides 24h/7d chips. Footer credits come from `DataAttribution` and name only upstreams that actually answered.
+- **Simulated data is never presented as live.** `lib/dataProvenance.ts` is the single answer to "can I trust this price?" (`useDataProvenance`). When prices are mock (or a cached snapshot) `signalsAllowed` is false: trade suggestions, alert-rule evaluation, the cross-venue arb opportunity/execute button, and `useTradeExecution` all stop, a loud `DataProvenanceBanner` shows, values get `.sim-grey`, and headings/badges must not say "Live". Every displayed price renders `PriceStamp` ("as of HH:MM:SS · source" from `PriceData.asOf`/`source`). New UI that shows a price or emits a signal must go through this — never hardcode "Live"/"LIVE" and never gate on `isMockData` directly. Spot metals are a separate feed: simulated crypto does not make a real spot quote simulated (`PriceStamp kind="spot"`).
 - The strategy engine is pure TypeScript with no React imports — keep it that way
 - Coinbase balance sync integrates with the portfolio store via `syncCoinbaseBalances`
 - **News path.** `useNews` → `services/newsService.fetchLiveNews` invokes the `fetch-news` Edge Function when Supabase is configured; otherwise mock/demo items (legacy `api.fetchGoldNews` delegates here). `NewsFeed` shows source badges and mock indicator.

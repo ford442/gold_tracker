@@ -3,9 +3,11 @@ import { Toaster } from 'react-hot-toast';
 import { useTradeSuggestions } from '@/hooks/useTradeSuggestions';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useDataProvenance } from '@/hooks/useDataProvenance';
 import { SettingsModal } from './SettingsModal';
 import { TradeSuggestionCard } from '@components/tradeSuggestions/TradeSuggestionCard';
 import { TradeSuggestionsEmptyState } from '@components/tradeSuggestions/TradeSuggestionsEmptyState';
+import { TradeSuggestionsSuppressed } from '@components/tradeSuggestions/TradeSuggestionsSuppressed';
 import {
   TradeSuggestionsFooter,
   TradeSuggestionsHeader,
@@ -34,6 +36,7 @@ const TOASTER_OPTIONS = {
 
 export function TradeSuggestionsPanel() {
   const suggestions = useTradeSuggestions();
+  const provenance = useDataProvenance();
   const { autoTradeEnabled, dryRun, selectedExchange } = useSettingsStore();
   const { user, init: initAuth } = useAuthStore();
   const [showSettings, setShowSettings] = useState(false);
@@ -48,6 +51,11 @@ export function TradeSuggestionsPanel() {
   useEffect(() => {
     initAuth();
   }, [initAuth]);
+
+  // "Market is Balanced" would be a claim about the market; with no trustworthy prices we say nothing.
+  if (!provenance.signalsAllowed) {
+    return <TradeSuggestionsSuppressed provenance={provenance} />;
+  }
 
   if (suggestions.length === 0) {
     return (

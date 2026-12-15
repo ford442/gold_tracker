@@ -13,6 +13,10 @@ export interface PriceData {
   sparkline: SparklinePoint[];
   volume24h?: number;
   marketCap?: number;
+  /** When this price was observed (ms epoch). Absent on legacy snapshots. */
+  asOf?: number;
+  /** Upstream tag: 'coingecko' | 'coinbase' | 'kraken' | 'mock'. Absent on legacy snapshots. */
+  source?: string;
 }
 
 export interface GoldSpot {
@@ -25,6 +29,8 @@ export interface GoldSpot {
   isMock?: boolean;
   /** Upstream that served this quote (e.g. 'gold-api', 'metalpriceapi'). */
   source?: string;
+  /** When this quote was fetched (ms epoch). */
+  asOf?: number;
   /** False when the feed gives no history, so change24h/change7d are not known. */
   changesAvailable?: boolean;
 }
@@ -40,6 +46,8 @@ export interface MetalSpot {
   sparkline: SparklinePoint[];
   /** Upstream that served this quote. */
   source?: string;
+  /** When this quote was fetched (ms epoch). */
+  asOf?: number;
   /** False when the feed gives no history, so change24h/change7d are not known. */
   changesAvailable?: boolean;
 }

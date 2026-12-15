@@ -141,13 +141,20 @@ export function createTickCoalescer(
   };
 }
 
+export interface PricePatch {
+  price: number;
+  /** Tick time (ms epoch). */
+  asOf: number;
+  source: PriceTick['source'];
+}
+
 export function ticksToPricePatches(
   ticks: PriceTick[],
-): Record<string, { price: number }> {
-  const patches: Record<string, { price: number }> = {};
+): Record<string, PricePatch> {
+  const patches: Record<string, PricePatch> = {};
   for (const t of ticks) {
     if (Number.isFinite(t.price) && t.price > 0) {
-      patches[t.assetId] = { price: t.price };
+      patches[t.assetId] = { price: t.price, asOf: t.ts, source: t.source };
     }
   }
   return patches;

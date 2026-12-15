@@ -4,12 +4,14 @@ import { PriceCard } from './PriceCard';
 import { GoldSpotCard } from './GoldSpotCard';
 import { CardSkeleton } from './LoadingSkeleton';
 import { DASHBOARD_PRICE_ASSET_IDS } from '@lib/assets';
+import { useDataProvenance } from '@/hooks/useDataProvenance';
 
 const ORDERED_IDS = DASHBOARD_PRICE_ASSET_IDS;
 const POLL_INTERVAL = 60; // seconds
 
 export function Dashboard() {
   const { prices, goldSpot, isLoading, lastUpdated, isMockData, error, transportKind } = usePriceStore();
+  const provenance = useDataProvenance();
   const isStreaming = transportKind === 'stream' && !isMockData && !error;
   const [countdown, setCountdown] = useState(POLL_INTERVAL);
   const [now, setNow] = useState(() => Date.now());
@@ -39,11 +41,27 @@ export function Dashboard() {
         dotClass: 'live-pulse',
       };
     }
-    if (isMockData || error) {
-      return { 
-        color: 'var(--color-red)', 
+    if (isMockData) {
+      return {
+        color: 'var(--color-red)',
         bg: 'rgba(220,38,38,0.1)',
         label: 'Simulated',
+        dotClass: ''
+      };
+    }
+    if (provenance.isCached) {
+      return {
+        color: 'var(--color-gold)',
+        bg: 'rgba(217,119,6,0.1)',
+        label: 'Cached',
+        dotClass: ''
+      };
+    }
+    if (error) {
+      return {
+        color: 'var(--color-red)',
+        bg: 'rgba(220,38,38,0.1)',
+        label: 'Error',
         dotClass: ''
       };
     }
@@ -61,10 +79,10 @@ export function Dashboard() {
       label: 'Live',
       dotClass: 'live-pulse'
     };
-  }, [isMockData, error, lastUpdated, now, isStreaming]);
+  }, [isMockData, error, lastUpdated, now, isStreaming, provenance.isCached]);
 
   return (
-    <section aria-label="Live Prices Dashboard" style={{ marginBottom: 'var(--space-xl)' }}>
+    <section aria-label="Live Prices Dashboard" data-trust={provenance.trust} style={{ marginBottom: 'var(--space-xl)' }}>
       <div style={{ 
         display: 'flex', 
         justifyContent: 'space-between', 
@@ -75,7 +93,8 @@ export function Dashboard() {
       }}>
         <h2 className="section-heading">
           <span className="heading-icon">📊</span>
-          Live Prices
+          {/* Only claim "Live" when the data is live. */}
+          {provenance.isMock ? 'Simulated Prices' : provenance.isCached ? 'Cached Prices' : 'Live Prices'}
         </h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           {/* Status pill */}

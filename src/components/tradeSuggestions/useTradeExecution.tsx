@@ -4,6 +4,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { usePriceStore } from '@/store/priceStore';
 import { usePaperTradeStore } from '@/store/paperTradeStore';
 import { useRiskContext } from '@/hooks/useRiskContext';
+import { useDataProvenance } from '@/hooks/useDataProvenance';
 import { useOrderExecution, OrderExecutionError } from '@/hooks/useOrderExecution';
 import { buildMarketIocOrder } from '@lib/orderTypes';
 import { baseSymbolFromProductId, buildPaperFill } from '@lib/paperTrade';
@@ -35,6 +36,7 @@ export function useTradeExecution({ onKrakenAuthRequired }: UseTradeExecutionOpt
   const recordFill = usePaperTradeStore((s) => s.recordFill);
   const { checkOrderRisk, nfaCopy } = useRiskContext();
   const { executeOrder } = useOrderExecution();
+  const provenance = useDataProvenance();
   const [executingId, setExecutingId] = useState<string | null>(null);
 
   const priceForProduct = (productId: string): number => {
@@ -46,6 +48,12 @@ export function useTradeExecution({ onKrakenAuthRequired }: UseTradeExecutionOpt
 
   const handleExecuteTrade = async (suggestion: TradeSuggestion) => {
     if (executingId) return;
+
+    // Belt and braces: suggestions are already suppressed, but never price an order off non-live data.
+    if (!provenance.signalsAllowed) {
+      toast.error(`Trade blocked: ${provenance.suppressedReason ?? 'prices are not live.'}`);
+      return;
+    }
 
     setExecutingId(suggestion.id);
 

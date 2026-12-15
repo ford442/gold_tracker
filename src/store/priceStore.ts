@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { PriceData, GoldSpot, MetalSpot } from '@/types';
-import type { PriceTransportMode, TransportKind } from '@lib/priceTransport';
+import type { PricePatch, PriceTransportMode, TransportKind } from '@lib/priceTransport';
 
 interface PriceStore {
   prices: Record<string, PriceData>;
@@ -19,7 +19,7 @@ interface PriceStore {
   transportKind: TransportKind;
   priceTransportMode: PriceTransportMode;
   setPrices: (prices: Record<string, PriceData>) => void;
-  patchPrices: (patches: Record<string, { price: number }>) => void;
+  patchPrices: (patches: Record<string, PricePatch>) => void;
   setGoldSpot: (spot: GoldSpot) => void;
   setOtherMetals: (metals: MetalSpot[]) => void;
   setMetalsSource: (source: string | null) => void;
@@ -68,7 +68,7 @@ export const usePriceStore = create<PriceStore>((set) => ({
     for (const [id, patch] of Object.entries(patches)) {
       const existing = nextPrices[id];
       if (existing && existing.price !== patch.price) {
-        nextPrices[id] = { ...existing, price: patch.price };
+        nextPrices[id] = { ...existing, price: patch.price, asOf: patch.asOf, source: patch.source };
         changed = true;
       }
     }

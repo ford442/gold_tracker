@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState, type LazyExoticCompon
 import { DarkModeToggle } from '@components/DarkModeToggle';
 import { AppNav } from '@components/AppNav';
 import { OfflineBanner } from '@components/OfflineBanner';
+import { DataProvenanceBanner } from '@components/DataProvenanceBanner';
 import { SectionFallback } from '@components/SectionFallback';
 import { ModalSkeleton } from '@components/LoadingSkeleton';
 import { useGoldPrices } from '@/hooks/useGoldPrices';
@@ -153,6 +154,7 @@ function App() {
         </nav>
       </header>
 
+      <DataProvenanceBanner />
       <OfflineBanner />
 
       <main

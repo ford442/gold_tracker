@@ -7,6 +7,7 @@ import {
   formatRegimeTagForUi,
 } from '@lib/regime';
 import { useFidelityScores } from '@/hooks/useFidelityScores';
+import { useDataProvenance } from '@/hooks/useDataProvenance';
 import type { TradeSuggestion } from '@/types/TradeSuggestion';
 
 export function useTradeSuggestions() {
@@ -17,8 +18,11 @@ export function useTradeSuggestions() {
     arbRegimeGateEnabled,
   } = useStrategyStore();
   const fidelity = useFidelityScores();
+  const { signalsAllowed } = useDataProvenance();
 
   const suggestions = useMemo(() => {
+    // Simulated or cached prices would invent (or hide) opportunities — emit no signals.
+    if (!signalsAllowed) return [];
     const newSuggestions: TradeSuggestion[] = [];
     const paxg = prices['pax-gold'];
     const xaut = prices['tether-gold'];
@@ -169,7 +173,7 @@ export function useTradeSuggestions() {
     }
 
     return newSuggestions;
-  }, [prices, goldSpot, maxTradeSize, fidelity, regimeGateConfig, arbRegimeGateEnabled]);
+  }, [signalsAllowed, prices, goldSpot, maxTradeSize, fidelity, regimeGateConfig, arbRegimeGateEnabled]);
 
   return suggestions;
 }

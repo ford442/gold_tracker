@@ -17,6 +17,7 @@ import {
   type VenueLegQuote,
 } from '@lib/venueQuotes';
 import { computeSpread, formatPercent, formatPrice } from '@lib/utils';
+import { formatAsOf } from '@lib/dataProvenance';
 import { toast, Toaster } from 'react-hot-toast';
 
 function SourceBadge({ source }: { source: VenueLegQuote['source'] }) {
@@ -46,7 +47,23 @@ function formatLeg(leg: VenueLegQuote | undefined): string {
   return `${formatPrice(leg.bid)} / ${formatPrice(leg.ask)}`;
 }
 
-function VenueRow({ snapshot }: { snapshot: VenueGoldSnapshot }) {
+const legStampStyle = {
+  marginLeft: '6px',
+  fontSize: '0.65rem',
+  color: 'var(--color-muted)',
+  fontVariantNumeric: 'tabular-nums',
+} as const;
+
+/** Fixture quotes carry a fabricated timestamp, so say "demo data" rather than an "as of" time. */
+function LegStamp({ leg }: { leg: VenueLegQuote }) {
+  return (
+    <span style={legStampStyle}>
+      {leg.source === 'mock' ? 'demo data' : `as of ${formatAsOf(leg.ts)}`}
+    </span>
+  );
+}
+
+function VenueRow({ snapshot, greyOut }: { snapshot: VenueGoldSnapshot; greyOut: boolean }) {
   const cfg = getExchangeConfig(snapshot.venueId);
   const spread = intraVenueSpread(snapshot);
   const hasXaut = venueListsXaut(snapshot.venueId);
@@ -63,20 +80,22 @@ function VenueRow({ snapshot }: { snapshot: VenueGoldSnapshot }) {
         )}
       </td>
       <td>
-        <div>{formatLeg(snapshot.paxgUsd)}</div>
+        <div className={greyOut ? 'sim-grey' : undefined}>{formatLeg(snapshot.paxgUsd)}</div>
         <SourceBadge source={snapshot.paxgUsd.source} />
+        <LegStamp leg={snapshot.paxgUsd} />
       </td>
       <td>
         {hasXaut && snapshot.xautUsd ? (
           <>
-            <div>{formatLeg(snapshot.xautUsd)}</div>
+            <div className={greyOut ? 'sim-grey' : undefined}>{formatLeg(snapshot.xautUsd)}</div>
             <SourceBadge source={snapshot.xautUsd.source} />
+            <LegStamp leg={snapshot.xautUsd} />
           </>
         ) : (
           <span style={{ color: 'var(--color-muted)' }}>—</span>
         )}
       </td>
-      <td style={{ fontFamily: 'monospace' }}>
+      <td className={greyOut ? 'sim-grey' : undefined} style={{ fontFamily: 'monospace' }}>
         {spread ? (
           <>
             <div>{formatPercent(spread.rawSpreadPct)}</div>
@@ -93,7 +112,7 @@ function VenueRow({ snapshot }: { snapshot: VenueGoldSnapshot }) {
       <td style={{ fontFamily: 'monospace', color: 'var(--color-muted)' }}>
         {spread ? `${spread.roundTripFeeBps} bps` : quoteOnly ? `${(cfg?.takerFeeBps ?? 0) * 2} bps` : '—'}
       </td>
-      <td style={{
+      <td className={greyOut ? 'sim-grey' : undefined} style={{
         fontFamily: 'monospace',
         fontWeight: 700,
         color: spread && spread.netSpreadPct >= 0 ? 'var(--color-green)' : 'var(--color-red)',
@@ -115,7 +134,7 @@ export function GlobalArbitrageMonitor() {
     loading,
     error,
     lastUpdated,
-    isMock,
+    trust,
     isStale,
     dataSourceSummary,
     refresh,
@@ -132,7 +151,10 @@ export function GlobalArbitrageMonitor() {
   const selectedSpread = selectedSnapshot ? intraVenueSpread(selectedSnapshot) : null;
   const netSpread = selectedSpread?.netSpreadPct ?? bestOpportunity?.netSpreadPct ?? 0;
   const rawSpread = selectedSpread?.rawSpreadPct ?? bestOpportunity?.rawSpreadPct ?? 0;
-  const isArbOpportunity = Math.abs(netSpread) >= DEFAULT_ARB_NET_THRESHOLD_PCT;
+  const signalsAllowed = trust.signalsAllowed;
+  const grey = trust.greyOut;
+  // Never present a spread as an opportunity (or let it be executed) off simulated/estimated quotes.
+  const isArbOpportunity = signalsAllowed && Math.abs(netSpread) >= DEFAULT_ARB_NET_THRESHOLD_PCT;
 
   const feeQuotes = comparePaxgXautArbFees(maxTradeSize * (paxgIndex || 2600));
   const bestFeeVenue = feeQuotes[0];
@@ -140,7 +162,7 @@ export function GlobalArbitrageMonitor() {
     bestFeeVenue && bestFeeVenue.id !== selectedExchange && getExchangeConfig(selectedExchange)?.canTrade;
 
   const handleExecuteArb = async () => {
-    if (executing || !isArbOpportunity) return;
+    if (executing || !isArbOpportunity || !signalsAllowed) return;
     setExecuting(true);
 
     const spreadSign = netSpread >= 0 ? rawSpread : -Math.abs(rawSpread);
@@ -276,20 +298,58 @@ export function GlobalArbitrageMonitor() {
             borderRadius: '999px',
             fontWeight: 500,
           }}>
-            {isMock ? 'MOCK' : 'LIVE'} · {dataSourceSummary || 'loading…'}
-            {lastUpdated ? ` · ${Math.max(0, Math.round((Date.now() - lastUpdated) / 1000))}s ago` : ''}
+            <span
+              data-testid="arb-trust-label"
+              style={{
+                fontWeight: 700,
+                color: trust.trust === 'live' || trust.trust === 'partial'
+                  ? 'var(--color-green)'
+                  : trust.trust === 'loading'
+                    ? 'var(--color-muted)'
+                    : 'var(--color-red)',
+              }}
+            >
+              {trust.trust === 'live' ? '● ' : ''}{trust.label}
+            </span>
+            {' · '}{dataSourceSummary || 'loading…'}
+            {lastUpdated ? ` · as of ${formatAsOf(lastUpdated)}` : ''}
           </span>
         </div>
       </div>
 
       <div className="glass-card" style={{ padding: '24px' }}>
+        {!signalsAllowed && trust.trust !== 'loading' && (
+          <div
+            role="alert"
+            data-testid="arb-suppressed-banner"
+            style={{
+              marginBottom: '20px',
+              padding: '12px 16px',
+              borderRadius: 'var(--radius-md)',
+              background: 'var(--color-red)',
+              color: '#fff',
+              fontSize: '0.85rem',
+              fontWeight: 700,
+              lineHeight: 1.5,
+            }}
+          >
+            {trust.trust === 'mock'
+              ? 'SIMULATED QUOTES — not market prices.'
+              : trust.trust === 'estimated'
+                ? 'ESTIMATED QUOTES — no venue answered; figures are derived from index prices.'
+                : 'NO QUOTES AVAILABLE.'}{' '}
+            Arbitrage opportunities and execution are disabled.
+          </div>
+        )}
         {bestOpportunity && (
-          <div style={{
+          <div
+            className={grey ? 'sim-grey' : undefined}
+            style={{
             marginBottom: '20px',
             padding: '14px 16px',
             borderRadius: 'var(--radius-md)',
-            background: bestOpportunity.profitable ? 'var(--color-gold-dim)' : 'var(--color-surface2)',
-            border: bestOpportunity.profitable ? '1px solid var(--color-gold)' : '1px solid var(--color-border)',
+            background: bestOpportunity.profitable && signalsAllowed ? 'var(--color-gold-dim)' : 'var(--color-surface2)',
+            border: bestOpportunity.profitable && signalsAllowed ? '1px solid var(--color-gold)' : '1px solid var(--color-border)',
             fontSize: '0.85rem',
             lineHeight: 1.6,
           }}>
@@ -298,7 +358,7 @@ export function GlobalArbitrageMonitor() {
             sell {bestOpportunity.sellAsset} @ {getExchangeConfig(bestOpportunity.sellVenue)?.shortLabel}{' '}
             → {formatPercent(bestOpportunity.rawSpreadPct)} raw,{' '}
             <span style={{ fontWeight: 700 }}>{formatPercent(bestOpportunity.netSpreadPct)} net</span>
-            {bestOpportunity.profitable ? ' — opportunity' : ' — below threshold'}
+            {!signalsAllowed ? ' — not actionable' : bestOpportunity.profitable ? ' — opportunity' : ' — below threshold'}
           </div>
         )}
 
@@ -322,7 +382,7 @@ export function GlobalArbitrageMonitor() {
                   </td>
                 </tr>
               ) : (
-                snapshots.map((snap) => <VenueRow key={snap.venueId} snapshot={snap} />)
+                snapshots.map((snap) => <VenueRow key={snap.venueId} snapshot={snap} greyOut={grey} />)
               )}
             </tbody>
           </table>
@@ -344,7 +404,7 @@ export function GlobalArbitrageMonitor() {
               <div style={{ fontSize: 'var(--font-xs)', color: 'var(--color-muted)', marginBottom: '6px' }}>
                 Execute on {getExchangeConfig(selectedExchange)?.label ?? selectedExchange}
               </div>
-              <div style={{
+              <div className={grey ? 'sim-grey' : undefined} style={{
                 fontSize: '2rem',
                 fontFamily: 'monospace',
                 fontWeight: 700,
@@ -385,6 +445,8 @@ export function GlobalArbitrageMonitor() {
               >
                 {executing
                   ? 'Executing…'
+                  : !signalsAllowed
+                  ? 'ARB DISABLED — quotes not live'
                   : dryRun
                   ? `DRY RUN ARB on ${selectedExchange.toUpperCase()}`
                   : `EXECUTE ARB on ${selectedExchange.toUpperCase()}`}
