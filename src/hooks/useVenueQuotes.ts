@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePriceStore } from '@/store/priceStore';
+import { deriveVenueTrust, type VenueTrust } from '@lib/dataProvenance';
 import { getVenueGoldSnapshots } from '@lib/venueQuoteFanout';
 import {
   bestCrossVenueOpportunity,
@@ -17,7 +18,10 @@ export interface UseVenueQuotesResult {
   loading: boolean;
   error: string | null;
   lastUpdated: number | null;
+  /** Quotes are fixtures — either the fan-out fell back, or store prices are simulated. */
   isMock: boolean;
+  /** Honest LIVE/PARTIAL/MOCK label + whether arb signals may be acted on. */
+  trust: VenueTrust;
   isStale: boolean;
   dataSourceSummary: string;
   refresh: () => void;
@@ -101,6 +105,13 @@ export function useVenueQuotes(): UseVenueQuotesResult {
   }, [load]);
 
   const isStale = lastUpdated != null && Date.now() - lastUpdated > STALE_MS;
+  // Simulated store prices make every venue quote simulated, even before the next fan-out lands.
+  const trust = deriveVenueTrust({
+    snapshots,
+    isMock,
+    pricesAreMock: isMockData,
+    loaded: lastUpdated != null,
+  });
 
   return {
     snapshots,
@@ -108,7 +119,8 @@ export function useVenueQuotes(): UseVenueQuotesResult {
     loading,
     error,
     lastUpdated,
-    isMock,
+    isMock: isMock || isMockData,
+    trust,
     isStale,
     dataSourceSummary,
     refresh,

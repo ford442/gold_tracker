@@ -2,6 +2,8 @@ import { Toaster } from 'react-hot-toast';
 import { useAlertStore } from '@/store/alertStore';
 import { useAlertRules } from '@/hooks/useAlertRules';
 import { usePriceStore } from '@/store/priceStore';
+import { useDataProvenance } from '@/hooks/useDataProvenance';
+import { PriceStamp } from './PriceStamp';
 import { formatPrice, computeSpread } from '@lib/utils';
 import { AlertRulesManager } from './alerts/AlertRulesManager';
 import { AreaChart, Area, ResponsiveContainer } from 'recharts';
@@ -54,6 +56,8 @@ export function ArbitrageAlerts() {
 
   const { alerts, dismissAlert, clearAll } = useAlertStore();
   const { prices } = usePriceStore();
+  const provenance = useDataProvenance();
+  const live = provenance.signalsAllowed;
 
   const paxg = prices['pax-gold'];
   const xaut = prices['tether-gold'];
@@ -99,7 +103,7 @@ export function ArbitrageAlerts() {
 
       <AlertRulesManager />
 
-      {/* PAXG vs XAUT live spread with micro-sparklines */}
+      {/* PAXG vs XAUT spread with micro-sparklines — "live" only when the prices are */}
       {paxg && xaut && (
         <div
           className="card-hover glass-card"
@@ -122,11 +126,14 @@ export function ArbitrageAlerts() {
               }}>
                 PAXG
               </div>
-              <div style={{ fontWeight: 700, fontSize: 'var(--font-base)' }}>
+              <div className={live ? undefined : 'sim-grey'} style={{ fontWeight: 700, fontSize: 'var(--font-base)' }}>
                 {formatPrice(paxg.price)}
               </div>
+              <PriceStamp item={paxg} />
             </div>
-            <MicroSparkline data={paxgSparkData} color="var(--color-green)" />
+            <div className={live ? undefined : 'sim-grey'}>
+              <MicroSparkline data={paxgSparkData} color="var(--color-green)" />
+            </div>
           </div>
           <div style={{ fontSize: '1.3rem', color: 'var(--color-muted)' }}>⇄</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -139,11 +146,14 @@ export function ArbitrageAlerts() {
               }}>
                 XAUT
               </div>
-              <div style={{ fontWeight: 700, fontSize: 'var(--font-base)' }}>
+              <div className={live ? undefined : 'sim-grey'} style={{ fontWeight: 700, fontSize: 'var(--font-base)' }}>
                 {formatPrice(xaut.price)}
               </div>
+              <PriceStamp item={xaut} />
             </div>
-            <MicroSparkline data={xautSparkData} color="var(--color-blue)" />
+            <div className={live ? undefined : 'sim-grey'}>
+              <MicroSparkline data={xautSparkData} color="var(--color-blue)" />
+            </div>
           </div>
           {spread !== null && (
             <div style={{ marginLeft: 'auto' }}>
@@ -155,14 +165,28 @@ export function ArbitrageAlerts() {
               }}>
                 Spread
               </div>
-              <div style={{
-                fontWeight: 700,
-                fontSize: '1.2rem',
-                color: Math.abs(spread) > 0.5 ? 'var(--color-gold)' : 'var(--color-green)',
-                fontVariantNumeric: 'tabular-nums',
-              }}>
-                {spread >= 0 ? '↑ +' : '↓ '}{spread.toFixed(3)}%
-              </div>
+              {live ? (
+                <div style={{
+                  fontWeight: 700,
+                  fontSize: '1.2rem',
+                  color: Math.abs(spread) > 0.5 ? 'var(--color-gold)' : 'var(--color-green)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}>
+                  {spread >= 0 ? '↑ +' : '↓ '}{spread.toFixed(3)}%
+                </div>
+              ) : (
+                // No gold/green "opportunity" colouring and no spread figure off non-live prices.
+                <div style={{ fontWeight: 700, fontSize: '1.2rem', color: 'var(--color-muted)' }}>—</div>
+              )}
+            </div>
+          )}
+          {!live && (
+            <div
+              role="status"
+              data-testid="arb-spread-suppressed"
+              style={{ flexBasis: '100%', fontSize: 'var(--font-xs)', fontWeight: 600, color: 'var(--color-red)' }}
+            >
+              Spread and alert rules paused — {provenance.suppressedReason}
             </div>
           )}
         </div>

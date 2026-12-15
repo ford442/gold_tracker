@@ -17,6 +17,7 @@ import { formatSignedPercent } from '@lib/chartFormatters';
 import type { MetalSpot } from '@/types';
 import { CardSkeleton } from './LoadingSkeleton';
 import { usePriceFlash } from '@/hooks/usePriceFlash';
+import { PriceStamp } from './PriceStamp';
 
 // Metal icon mapping
 const METAL_ICONS: Record<string, string> = {
@@ -120,6 +121,8 @@ function MetalCard({ metal }: MetalCardProps) {
       }}>
         {formatPrice(metal.price)}
       </div>
+
+      <PriceStamp item={metal} kind="spot" />
 
       {/* Change chips */}
       <div style={{ display: 'flex', gap: '8px', fontSize: 'var(--font-sm)', position: 'relative', zIndex: 2, flexWrap: 'wrap' }}>

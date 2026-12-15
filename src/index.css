@@ -962,4 +962,36 @@
     flex: 1;
     min-width: 0;
   }
+
+  /* Simulated-data banner: louder than the offline banner on purpose. */
+  .mock-data-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 20px;
+    font-size: var(--font-sm);
+    line-height: 1.45;
+    background: var(--color-red);
+    color: #fff;
+    border-bottom: 3px solid rgba(0, 0, 0, 0.35);
+    position: sticky;
+    top: 0;
+    z-index: 96;
+  }
+
+  .mock-data-banner-icon {
+    flex-shrink: 0;
+    font-size: 1.1rem;
+  }
+
+  .mock-data-banner-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Greys out values that are simulated / not live. Stamps and badges stay in colour. */
+  .sim-grey {
+    filter: grayscale(1);
+    opacity: 0.5;
+  }
 }

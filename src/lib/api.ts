@@ -86,6 +86,7 @@ export async function fetchCryptoPrices(apiKey?: string): Promise<Record<string,
     );
 
     const result: Record<string, PriceData> = {};
+    const asOf = Date.now();
     for (const coin of data) {
       const sparkline: SparklinePoint[] = (coin.sparkline_in_7d?.price ?? []).map(
         (p: number, i: number) => ({
@@ -103,6 +104,8 @@ export async function fetchCryptoPrices(apiKey?: string): Promise<Record<string,
         sparkline: sparkline.length > 0 ? sparkline : mockSparkline(coin.current_price),
         volume24h: coin.total_volume,
         marketCap: coin.market_cap,
+        asOf,
+        source: 'coingecko',
       };
     }
     return result;
@@ -187,6 +190,7 @@ async function fetchSpotGoldMetalprice(apiKey: string): Promise<GoldSpot | null>
     sparkline: histSpark.length > 1 ? histSpark : observe('XAU', pricePerOz, Date.now()),
     isMock: false,
     source: 'metalpriceapi',
+    asOf: Date.now(),
   };
 }
 
@@ -202,7 +206,7 @@ async function fetchOtherMetalsMetalprice(apiKey: string): Promise<MetalSpot[]> 
     if (price === null || !isPlausibleMetalPrice(m.symbol, price)) return [];
     const spot: MetalSpot = {
       ...m, price, change24h: 0, change7d: 0, changesAvailable: false,
-      unit: 'USD/oz', sparkline: observe(m.symbol, price, now), source: 'metalpriceapi',
+      unit: 'USD/oz', sparkline: observe(m.symbol, price, now), source: 'metalpriceapi', asOf: now,
     };
     return [spot];
   });
@@ -232,7 +236,7 @@ export async function fetchSpotMetals(metalpriceApiKey?: string): Promise<SpotMe
   const gold: GoldSpot | null = xau
     ? {
         price: xau.price, change24h: 0, change7d: 0, changesAvailable: false,
-        unit: 'USD/oz', sparkline: observe('XAU', xau.price, now), isMock: false, source: source ?? undefined,
+        unit: 'USD/oz', sparkline: observe('XAU', xau.price, now), isMock: false, source: source ?? undefined, asOf: now,
       }
     : null;
   const others = OTHER_METALS.flatMap((m) => {
@@ -240,7 +244,7 @@ export async function fetchSpotMetals(metalpriceApiKey?: string): Promise<SpotMe
     if (!q) return [];
     const spot: MetalSpot = {
       ...m, price: q.price, change24h: 0, change7d: 0, changesAvailable: false,
-      unit: 'USD/oz', sparkline: observe(m.symbol, q.price, now), source: source ?? undefined,
+      unit: 'USD/oz', sparkline: observe(m.symbol, q.price, now), source: source ?? undefined, asOf: now,
     };
     return [spot];
   });
@@ -262,6 +266,7 @@ export function getMockCryptoPrices(): Record<string, PriceData> {
     ['ethereum', 'ETH', 'Ethereum', 3850.0, -2.1, 3.2],
     ['bitcoin-cash', 'BCH', 'Bitcoin Cash', 504.0, 0.5, 1.2],
   ];
+  const asOf = Date.now();
   return Object.fromEntries(
     base.map(([id, symbol, name, price, c24, c7]) => [
       id,
@@ -275,6 +280,8 @@ export function getMockCryptoPrices(): Record<string, PriceData> {
         sparkline: mockSparkline(price),
         volume24h: price * 10000,
         marketCap: price * 1000000,
+        asOf,
+        source: 'mock',
       } as PriceData,
     ])
   );

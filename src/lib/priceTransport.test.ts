@@ -68,7 +68,7 @@ describe('ticksToPricePatches', () => {
       { assetId: 'bitcoin', price: 100, ts: 1, source: 'coinbase' },
       { assetId: 'bitcoin', price: 101, ts: 2, source: 'kraken' },
     ]);
-    expect(patches).toEqual({ bitcoin: { price: 101 } });
+    expect(patches).toEqual({ bitcoin: { price: 101, asOf: 2, source: 'kraken' } });
   });
 });
 
