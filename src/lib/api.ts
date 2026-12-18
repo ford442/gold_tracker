@@ -1,4 +1,4 @@
-import type { PriceData, GoldSpot, MetalSpot, NewsItem, SparklinePoint } from '@/types';
+import type { PriceData, GoldSpot, MetalSpot, SparklinePoint } from '@/types';
 import {
   changesFromTimeframe,
   isPlausibleGoldUsdPerOz,
@@ -101,7 +101,11 @@ export async function fetchCryptoPrices(apiKey?: string): Promise<Record<string,
         price: coin.current_price,
         change24h: coin.price_change_percentage_24h ?? 0,
         change7d: coin.price_change_percentage_7d_in_currency ?? 0,
-        sparkline: sparkline.length > 0 ? sparkline : mockSparkline(coin.current_price),
+        // No history from CoinGecko: a flat line at the real price, never random points
+        // (those fed made-up moves into charts and correlations next to a live price).
+        sparkline: sparkline.length > 0
+          ? sparkline
+          : [{ time: asOf - 1, price: coin.current_price }, { time: asOf, price: coin.current_price }],
         volume24h: coin.total_volume,
         marketCap: coin.market_cap,
         asOf,
@@ -251,10 +255,6 @@ export async function fetchSpotMetals(metalpriceApiKey?: string): Promise<SpotMe
   return { gold, others, source };
 }
 
-/** @deprecated Use fetchLiveNews from services/newsService */
-export async function fetchGoldNews(): Promise<NewsItem[]> {
-  return Promise.resolve(getMockNews());
-}
 
 // Mock data for development / API-key-free usage
 
@@ -287,47 +287,3 @@ export function getMockCryptoPrices(): Record<string, PriceData> {
   );
 }
 
-export function getMockNews(): NewsItem[] {
-  return [
-    {
-      id: 'n1',
-      title: 'Gold rallies as Fed signals rate cut pause amid inflation concerns',
-      url: 'https://www.kitco.com',
-      source: 'Kitco',
-      publishedAt: new Date().toISOString(),
-      snippet: 'Gold prices surged past $3,290/oz as the Federal Reserve signaled a cautious approach to rate cuts...',
-    },
-    {
-      id: 'n2',
-      title: 'PAXG vs XAUT: Arbitrage opportunity widens to 0.8% on Coinbase',
-      url: 'https://www.kitco.com',
-      source: 'Kitco',
-      publishedAt: new Date(Date.now() - 3600000).toISOString(),
-      snippet: 'Traders have spotted a growing spread between PAXG and XAUT on major exchanges...',
-    },
-    {
-      id: 'n3',
-      title: 'China increases gold reserves for third consecutive month amid tariff uncertainty',
-      url: 'https://www.kitco.com',
-      source: 'Kitco',
-      publishedAt: new Date(Date.now() - 7200000).toISOString(),
-      snippet: "China's central bank added to its gold reserves again as trade tensions with the US persist...",
-    },
-    {
-      id: 'n4',
-      title: 'Bitcoin correlation with gold reaches 6-month high during Fed uncertainty',
-      url: 'https://www.kitco.com',
-      source: 'Kitco',
-      publishedAt: new Date(Date.now() - 10800000).toISOString(),
-      snippet: 'The 30-day rolling correlation between BTC and gold has hit 0.68, the highest since August...',
-    },
-    {
-      id: 'n5',
-      title: 'Dollar weakens on tariff news, gold benefits as safe-haven demand rises',
-      url: 'https://www.kitco.com',
-      source: 'Kitco',
-      publishedAt: new Date(Date.now() - 14400000).toISOString(),
-      snippet: 'The US dollar index fell 0.4% after new tariff announcements spooked currency markets...',
-    },
-  ];
-}

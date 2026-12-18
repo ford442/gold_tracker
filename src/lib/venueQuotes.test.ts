@@ -94,6 +94,43 @@ describe('intraVenueSpread', () => {
   });
 });
 
+describe('buildVenueSnapshot leg integrity', () => {
+  it('never clones a PAXG quote into a missing XAUT leg', () => {
+    const snap = buildVenueSnapshot('coinbase', {
+      paxgUsd: { bid: 2600, ask: 2602, mid: 2601, ts: TS, source: 'live' },
+    });
+    expect(snap).not.toBeNull();
+    expect(snap!.xautUsd).toBeUndefined();
+    expect(intraVenueSpread(snap!)).toBeNull();
+  });
+
+  it('does not fill XAUT from the index for a venue that does not list it', () => {
+    const snap = buildVenueSnapshot('gemini', {
+      paxgUsd: { bid: 2600, ask: 2602, mid: 2601, ts: TS, source: 'live' },
+    }, { paxg: 2601, xaut: 2650 });
+    expect(snap!.xautUsd).toBeUndefined();
+  });
+
+  it('keeps index-estimated legs out of spread maths', () => {
+    const snap = buildVenueSnapshot('coinbase', {
+      paxgUsd: { bid: 2600, ask: 2602, mid: 2601, ts: TS, source: 'live' },
+    }, { xaut: 2700 });
+    expect(snap!.xautUsd?.source).toBe('estimated');
+    expect(intraVenueSpread(snap!)).toBeNull();
+
+    const other = buildVenueSnapshot('kraken', {
+      paxgUsd: { bid: 2600, ask: 2602, mid: 2601, ts: TS, source: 'live' },
+      xautUsd: { bid: 2605, ask: 2607, mid: 2606, ts: TS, source: 'live' },
+    });
+    // Only real legs may pair up: Kraken XAUT vs Coinbase PAXG is fine; the estimated
+    // Coinbase XAUT at 2700 must not produce a huge fake edge.
+    const opp = bestCrossVenueOpportunity([snap!, other!]);
+    expect(opp).not.toBeNull();
+    expect(opp!.sellVenue === 'coinbase' && opp!.sellAsset === 'XAUT').toBe(false);
+    expect(opp!.rawSpreadPct).toBeLessThan(1);
+  });
+});
+
 describe('bestCrossVenueOpportunity', () => {
   it('finds the best net cross-venue edge', () => {
     const snapshots = snapshotsFromFixture({

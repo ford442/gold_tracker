@@ -34,17 +34,20 @@ export function RegimeLens() {
   const longCorr = result?.longCorrelations;
 
   // Live (tactical 7d) corrs for delta badges — indices from useCorrelations: 0=Gold,1=PAXG,2=XAUT,3=BTC,4=ETH
-  const livePaxgGold = tactical.matrix?.[1]?.[0] ?? 0;
-  const livePaxgBtc = tactical.matrix?.[1]?.[3] ?? 0;
-  const liveXautGold = tactical.matrix?.[2]?.[0] ?? 0;
-  const liveXautBtc = tactical.matrix?.[2]?.[3] ?? 0;
+  // A cell is null when the live series don't overlap enough in time — no delta then.
+  const livePaxgGold = tactical.matrix?.[1]?.[0] ?? null;
+  const livePaxgBtc = tactical.matrix?.[1]?.[3] ?? null;
+  const liveXautGold = tactical.matrix?.[2]?.[0] ?? null;
+  const liveXautBtc = tactical.matrix?.[2]?.[3] ?? null;
 
-  const paxgGoldDelta = paxg ? livePaxgGold - paxg.corrToGold : 0;
-  const paxgBtcDelta = paxg ? livePaxgBtc - paxg.corrToBtc : 0;
-  const xautGoldDelta = xaut ? liveXautGold - xaut.corrToGold : 0;
-  const xautBtcDelta = xaut ? liveXautBtc - xaut.corrToBtc : 0;
+  const delta = (live: number | null, structural: number | undefined) =>
+    live === null || structural === undefined ? null : live - structural;
+  const paxgGoldDelta = delta(livePaxgGold, paxg?.corrToGold);
+  const paxgBtcDelta = delta(livePaxgBtc, paxg?.corrToBtc);
+  const xautGoldDelta = delta(liveXautGold, xaut?.corrToGold);
+  const xautBtcDelta = delta(liveXautBtc, xaut?.corrToBtc);
 
-  const hasShift = (d: number) => Math.abs(d) > 0.25;
+  const hasShift = (d: number | null): d is number => d !== null && Math.abs(d) > 0.25;
 
   // Rolling data for chart (already formatted in hook)
   const rollingData = result?.rollingCorrs ?? [];
@@ -52,11 +55,9 @@ export function RegimeLens() {
   // Small helper for vol/DD grid
   const volRows = result
     ? [
-        { name: 'Gold (synth)', vol: 4.8, dd: 6.2 }, // representative low vol for gold
+        // Only rows computed from fetched series; no illustrative constants.
         { name: 'PAXG', vol: paxg!.realizedVol, dd: paxg!.maxDrawdown },
         { name: 'XAUT', vol: xaut!.realizedVol, dd: xaut!.maxDrawdown },
-        { name: 'BTC', vol: 42.0, dd: 28.5 }, // illustrative; real computed from series in matrix path
-        { name: 'ETH', vol: 51.0, dd: 33.0 },
       ]
     : [];
 
@@ -164,7 +165,9 @@ export function RegimeLens() {
                         BTC corr {item.dBtc > 0 ? '+' : ''}{item.dBtc.toFixed(2)} {item.dBtc > 0 ? '↑ risk' : ''}
                       </span>
                     )}
-                    {!hasShift(item.dGold) && !hasShift(item.dBtc) && (
+                    {item.dGold === null && item.dBtc === null ? (
+                      <span style={{ fontSize: 'var(--font-xxs)', color: 'var(--color-muted)' }}>not enough live data</span>
+                    ) : !hasShift(item.dGold) && !hasShift(item.dBtc) && (
                       <span style={{ fontSize: 'var(--font-xxs)', color: 'var(--color-muted)' }}>stable vs structural</span>
                     )}
                   </div>
@@ -192,7 +195,7 @@ export function RegimeLens() {
               ))}
             </div>
             <div style={{ fontSize: 'var(--font-xxs)', color: 'var(--color-muted)', marginTop: '8px' }}>
-              Gold (synth) shown for reference — typical realized vol for spot is far lower than crypto assets.
+              Computed from the fetched PAXG/XAUT history for this window.
             </div>
           </div>
 

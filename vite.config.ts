@@ -140,6 +140,7 @@ export default defineConfig({
         'src/lib/coingeckoClient.ts',
         'src/lib/priceTransport.ts',
         'src/lib/venueQuotes.ts',
+        'src/lib/correlation.ts',
         'src/lib/dataProvenance.ts',
         'src/lib/portfolioLots.ts',
         'src/lib/orderLifecycle.ts',

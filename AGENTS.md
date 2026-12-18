@@ -13,7 +13,7 @@ GoldTrackr is a real-time gold and cryptocurrency dashboard that tracks PAXG, XA
 - Arbitrage alerts for PAXG/XAUT spread opportunities
 - Portfolio tracker with unrealized P&L, gold exposure %, crypto beta %, and Coinbase balance sync
 - Trade suggestions based on market conditions
-- Gold news feed via Supabase `fetch-news` Edge Function (`newsService.ts`); mock fallback when Supabase is unconfigured or offline
+- Gold news feed via Supabase `fetch-news` Edge Function (`newsService.ts`); empty "News unavailable" state when Supabase is unconfigured or offline
 - **WebSocket price transport** with REST polling fallback (Settings → Data Feed: auto / poll / stream)
 - **Client order journal** with reconciliation, cancel, and `OrderHistoryPanel` (`orderLifecycle.ts`, `orderStore`, `executeOrderWithLifecycle`)
 - **Pre-trade risk engine** — kill switch, exposure limits, daily-loss guardrails (`riskEngine.ts`, Settings)
@@ -47,7 +47,7 @@ GoldTrackr is a real-time gold and cryptocurrency dashboard that tracks PAXG, XA
 |-----|---------|----------|
 | CoinGecko | Crypto prices (PAXG, XAUT, BTC, ETH, BCH) + historical market charts — via `coingecko-proxy` Edge Function when Supabase is configured, else direct | Mock data |
 | gold-api.com / MetalPrice | Spot XAU/XAG/XPT/XPD via `metals-proxy` Edge Function (MetalPrice when `METALPRICE_API_KEY` secret set, else keyless gold-api.com); direct gold-api.com without Supabase | **None** — no mock metals; cards show unavailable |
-| Kitco RSS (via Edge) | Gold-related news | `fetch-news` Edge Function; mock news when Supabase absent |
+| Kitco RSS (via Edge) | Gold-related news | `fetch-news` Edge Function; "News unavailable" (no canned items) when Supabase absent |
 | Coinbase (CDP) | Trading execution + account balances | N/A |
 | Kraken | Trading execution (direct PAXG/XAUT pair) | N/A |
 
@@ -408,7 +408,7 @@ export const useStore = create<StoreState>()(
   - `auto` — public Coinbase + Kraken WebSockets with 60s REST fallback (`priceTransport.ts`)
   - `poll` — REST only, 60s (`POLL_INTERVAL` in `useGoldPrices.ts`)
   - `stream` — WebSockets for crypto; metals stay on 60s REST
-- **News**: 5 minutes via `useNews` → `newsService.fetchLiveNews` (live when Supabase `fetch-news` is deployed; mock or last-good cache otherwise)
+- **News**: 5 minutes via `useNews` → `newsService.fetchLiveNews` (live when Supabase `fetch-news` is deployed; last-good cache or empty otherwise)
 - **Venue quotes (arb monitor)**: on-demand fanout per `useVenueQuotes` refresh (not the dashboard 60s poll)
 - **Arbitrage alerts**: Debounced to once per 5 minutes per pair
 - **Coinbase balances**: 60 seconds when sync enabled (`useCoinbaseBalances.ts`)
@@ -638,7 +638,7 @@ npm run test:coverage # coverage gate: pure src/lib modules ≥ 70% statements
 
 Coverage scope: pure `src/lib` modules in `vite.config.ts` `coverage.include` (utils, regime, strategyEngine, marketCache, order lifecycle, venue fanout, workerClient, etc.) plus `shared/registry.ts` and `shared/coingeckoProxy.ts` (API client files excluded — see `vite.config.ts`; `coingeckoClient.ts` is included because it is pure with injectable I/O).
 
-CI (`.github/workflows/ci.yml`) runs `npm run lint`, `npm run lint:strict`, test, coverage, build, and a parallel `edge-functions` job (`npm run check:edge`). Merges are blocked when lint reports errors, strict lint fails, tests fail, coverage drops below thresholds, or the build breaks. ESLint may emit warnings without failing CI — currently one known `react-hooks/exhaustive-deps` warning in `StrategyDashboard.tsx`.
+CI (`.github/workflows/ci.yml`) runs `npm run lint`, `npm run lint:strict`, test, coverage, build, and a parallel `edge-functions` job (`npm run check:edge`). Merges are blocked when lint reports errors, strict lint fails, tests fail, coverage drops below thresholds, or the build breaks. ESLint may emit warnings without failing CI.
 
 On `main`, the same workflow uploads a `goldtrackr-dist` artifact and deploys via rsync over SSH (deploy key in `SSH_PRIVATE_KEY`; host/user/path in `SSH_HOST`, `SSH_USER`, `SSH_PATH`). Production builds use `base: './'` in `vite.config.ts` for subdirectory hosting — no post-build path rewrites.
 
@@ -669,7 +669,8 @@ Component-level tests are still out of scope; for other UI checks:
 - **Simulated data is never presented as live.** `lib/dataProvenance.ts` is the single answer to "can I trust this price?" (`useDataProvenance`). When prices are mock (or a cached snapshot) `signalsAllowed` is false: trade suggestions, alert-rule evaluation, the cross-venue arb opportunity/execute button, and `useTradeExecution` all stop, a loud `DataProvenanceBanner` shows, values get `.sim-grey`, and headings/badges must not say "Live". Every displayed price renders `PriceStamp` ("as of HH:MM:SS · source" from `PriceData.asOf`/`source`). New UI that shows a price or emits a signal must go through this — never hardcode "Live"/"LIVE" and never gate on `isMockData` directly. Spot metals are a separate feed: simulated crypto does not make a real spot quote simulated (`PriceStamp kind="spot"`).
 - The strategy engine is pure TypeScript with no React imports — keep it that way
 - Coinbase balance sync integrates with the portfolio store via `syncCoinbaseBalances`
-- **News path.** `useNews` → `services/newsService.fetchLiveNews` invokes the `fetch-news` Edge Function when Supabase is configured; otherwise mock/demo items (legacy `api.fetchGoldNews` delegates here). `NewsFeed` shows source badges and mock indicator.
+- **News path.** `useNews` → `services/newsService.fetchLiveNews` invokes the `fetch-news` Edge Function when Supabase is configured. With no live feed it returns **no items** (`isLive: false` + `unavailableReason`) — never canned headlines; `NewsFeed` shows "News unavailable". The last real batch is kept (marked cached) across transient failures.
+- **No synthetic analytics.** Correlations go through `lib/correlation.ts` (`alignedCorrelation`): series are matched by timestamp and a pair with too little overlap is `null` (rendered "—"), never `0`. Fiscal-year seasonality uses real PAXG history only (`max`, then the free-tier `365` days) and shows "unavailable" otherwise. Venue quotes never clone one asset's leg into the other, and index-`estimated` legs are excluded from spread/opportunity maths. Trade suggestions carry no invented confidence %.
 - **Paper / dry-run / live journal.** When `dryRun` is on, `executeOrderWithLifecycle` records a simulated fill (`buildPaperFill` in `lib/paperTrade.ts`) to `paperTradeStore` **and** a journal row in `orderStore` (`mode: 'paper'`). Live orders (`dryRun` off) pass `riskEngine` checks first, route through adapters or Edge, and append to the same client journal. Reconciliation runs from `App.tsx` via `useOrderReconciliation`; multi-device sync via `useOrderSync` + Postgres `order_journal`. Keep LIVE (🚀) vs PAPER (🧪) explicit in trading UI. Paper P&L / equity curve / CSV export come from `lib/paperTrade.ts`.
 - All chart components use Recharts with `isAnimationActive={false}` for performance
 - **Market history goes through `lib/marketCache.ts`.** Do not call `fetchMarketChartSeries` (or raw `fetch(...market_chart...)`) directly from components/hooks — use `getMarketChartSeries(cgId, days, interval, { signal })`. Components/hooks must **not** read `VITE_COINGECKO_API_KEY` — the client owns key/proxy resolution. It de-dupes concurrent identical `(cgId, days, interval)` requests into one network call, serves a TTL cache (~10 min), forwards each caller's AbortSignal without cancelling the shared fetch, never caches empty/failed results, and optionally falls back to a last-good sessionStorage copy. Keyboard `R` calls `clearMarketCache()` to bust prices + history. It is pure/unit-tested (network injectable via `opts.fetcher`) and in the coverage gate.
@@ -685,4 +686,4 @@ Component-level tests are still out of scope; for other UI checks:
 - No secrets/API keys are required: the app falls back to realistic mock data when `VITE_*` keys are absent (see `src/lib/api.ts`), so the dashboard, portfolio, correlations, and backtests are all fully usable for dev/testing without any `.env.local`.
 - `npm run dev` serves on `http://localhost:5173/`. Vite is not bound with `--host` by default, so it only listens on localhost — pass `npm run dev -- --host` if you need to reach it from outside the VM.
 - Validate changes via `npm run lint`, `npm run lint:strict`, `npm test`, `npm run test:coverage`, `npm run build`, `npm run typecheck`, and `npm run check:edge` when touching Edge Functions.
-- `npm run lint` currently emits one pre-existing `react-hooks/exhaustive-deps` warning in `StrategyDashboard.tsx` (0 errors) — that warning is expected, not something you introduced.
+- `npm run lint` should report 0 errors and 0 warnings.

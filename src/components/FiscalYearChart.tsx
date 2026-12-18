@@ -3,7 +3,6 @@ import {
   LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid,
   Legend, ResponsiveContainer, ReferenceLine,
 } from 'recharts';
-import { usePriceStore } from '@/store/priceStore';
 import { ChartSkeleton } from './LoadingSkeleton';
 import { formatChartLabel } from '@lib/chartFormatters';
 import { getMarketChartSeries } from '@lib/marketCache';
@@ -13,10 +12,11 @@ import {
   buildFiscalChartData,
   buildFiscalSummaryRows,
   computeAllFiscalStats,
-  generateMockGoldHistory,
   type FiscalCalendarId,
 } from '@lib/fiscalYear';
-import { referenceGoldPrice } from '@lib/goldReference';
+
+/** ~7 months of daily closes: the least that yields one fiscal-year line. */
+const MIN_HISTORY_DAYS = 200;
 
 function CalendarToggle({
   label,
@@ -66,7 +66,8 @@ export function FiscalYearChart() {
 
   const [history, setHistory] = useState<[number, number][]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isEstimated, setIsEstimated] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [activeCalendars, setActiveCalendars] = useState<Set<FiscalCalendarId>>(
     new Set(FISCAL_CALENDARS.map((c) => c.id)),
   );
@@ -76,56 +77,53 @@ export function FiscalYearChart() {
     const controller = new AbortController();
     abortRef.current?.abort();
     abortRef.current = controller;
-    let unsubscribe: (() => void) | null = null;
-    setIsLoading(true);
 
-    // Estimated history is anchored to the live gold reference (never a hardcoded
-    // level); if no live price is loaded yet, wait for the first one.
-    const fallBackToEstimate = () => {
-      setIsEstimated(true);
-      setIsLoading(false);
-      const anchor = () => {
-        const s = usePriceStore.getState();
-        return referenceGoldPrice(s.goldSpot, s.prices);
-      };
-      const now = anchor();
-      if (now !== null) {
-        setHistory(generateMockGoldHistory(now));
-        return;
-      }
+    // Real PAXG history only. The old fallback drew a synthetic series with a fixed
+    // upward drift, so every "fiscal year" came out positive — seasonality from a
+    // formula, not from gold. No history now means no chart.
+    const markUnavailable = () => {
       setHistory([]);
-      unsubscribe = usePriceStore.subscribe(() => {
-        const p = anchor();
-        if (p === null) return;
-        unsubscribe?.();
-        unsubscribe = null;
-        setHistory(generateMockGoldHistory(p));
-      });
+      setUnavailable(true);
+      setIsLoading(false);
     };
 
-    getMarketChartSeries('pax-gold', 'max', 'daily', { signal: controller.signal })
+    // Full history needs a paid CoinGecko plan; the free tier (and our proxy) cap
+    // at 365 days. Fall back to that real year rather than to anything synthetic.
+    const fetchHistory = async () => {
+      const opts = { signal: controller.signal };
+      try {
+        const full = await getMarketChartSeries('pax-gold', 'max', 'daily', opts);
+        if (full.length >= MIN_HISTORY_DAYS) return full;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') throw err;
+      }
+      return getMarketChartSeries('pax-gold', '365', 'daily', opts);
+    };
+
+    fetchHistory()
       .then((series) => {
-        if (series.length >= 730) {
+        if (series.length >= MIN_HISTORY_DAYS) {
           setHistory(series);
-          setIsEstimated(false);
           setIsLoading(false);
         } else {
-          fallBackToEstimate();
+          markUnavailable();
         }
       })
       .catch((err) => {
         if (err instanceof Error && err.name === 'AbortError') return;
-        fallBackToEstimate();
+        markUnavailable();
       });
 
     return () => {
       controller.abort();
-      unsubscribe?.();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [reloadKey]);
 
   const stats = useMemo(() => computeAllFiscalStats(history), [history]);
+  const historyYears = history.length > 1
+    ? (history[history.length - 1][0] - history[0][0]) / (365.25 * 86_400_000)
+    : 0;
+  const historyLabel = `${historyYears.toFixed(1)} yrs of PAXG history`;
   const chartData = useMemo(() => buildFiscalChartData(stats), [stats]);
   const summaryRows = useMemo(() => buildFiscalSummaryRows(stats), [stats]);
 
@@ -156,7 +154,7 @@ export function FiscalYearChart() {
           Fiscal Year Seasonality
         </h2>
         <span className="badge badge-gold">
-          {isEstimated ? 'Estimated History' : 'Multi-Year Gold History'}
+          {unavailable ? 'History unavailable' : historyLabel}
         </span>
       </div>
 
@@ -190,6 +188,25 @@ export function FiscalYearChart() {
 
         {isLoading ? (
           <ChartSkeleton />
+        ) : unavailable ? (
+          <div role="status" style={{ padding: '40px 16px', textAlign: 'center', color: 'var(--color-muted)', fontSize: 'var(--font-sm)' }}>
+            Gold price history could not be loaded, so no seasonality is shown.
+            <div style={{ fontSize: 'var(--font-xs)', marginTop: '6px' }}>
+              We don't substitute simulated history.
+            </div>
+            <button
+              type="button"
+              className="range-pill"
+              onClick={() => {
+                setIsLoading(true);
+                setUnavailable(false);
+                setReloadKey((k) => k + 1);
+              }}
+              style={{ marginTop: '12px' }}
+            >
+              Retry
+            </button>
+          </div>
         ) : (
           <div
             style={{ height: '320px', width: '100%' }}
@@ -257,7 +274,7 @@ export function FiscalYearChart() {
           </div>
         )}
 
-        {!isLoading && (
+        {!isLoading && !unavailable && (
           <div style={{ overflowX: 'auto', marginTop: '16px' }}>
             <table
               className="table-zebra"
@@ -362,10 +379,9 @@ export function FiscalYearChart() {
           color: 'var(--color-muted)',
           textAlign: 'right',
         }}>
-          {isEstimated
-            ? 'Estimated multi-year history (live fetch unavailable) · '
-            : 'PAXG full history used as spot gold proxy · '}
-          M1 = first month of each nation's fiscal year · Averages span all available fiscal years
+          PAXG daily history (CoinGecko) used as a spot gold proxy · M1 = first month of each
+          nation's fiscal year · Averages span all available fiscal years
+          {!unavailable && historyYears < 3 && ' · Few years of data: averages are not a reliable pattern'}
         </div>
       </div>
     </section>

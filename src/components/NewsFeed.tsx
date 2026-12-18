@@ -52,7 +52,7 @@ function categorizeNews(title: string): string | null {
 type CategorizedNewsItem = NewsItem & { category: string | null };
 
 export function NewsFeed() {
-  const { news, loading, refetch, lastFetched, sources, isMock, cached } = useNews();
+  const { news, loading, refetch, lastFetched, sources, isLive, unavailableReason, cached } = useNews();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === 'true');
   const [readItems, setReadItems] = useState<Set<string>>(() => {
     const stored = localStorage.getItem('goldtrackr-news-read');
@@ -150,9 +150,9 @@ export function NewsFeed() {
                 </div>
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', justifyContent: 'flex-end' }}>
-                {isMock ? (
+                {!isLive ? (
                   <span className="badge-gold" style={{ fontSize: '0.65rem', padding: '2px 8px' }}>
-                    Demo data
+                    No live feed
                   </span>
                 ) : (
                   <span>{sources.join(' · ')}</span>
@@ -197,7 +197,14 @@ export function NewsFeed() {
               ) : (
                 <>
                   <div style={{ fontSize: '1.5rem', marginBottom: '8px' }}>📭</div>
-                  No relevant news found
+                  {isLive ? 'No relevant news found' : (
+                    <>
+                      News unavailable
+                      {unavailableReason && (
+                        <div style={{ fontSize: 'var(--font-xs)', marginTop: '6px' }}>{unavailableReason}</div>
+                      )}
+                    </>
+                  )}
                 </>
               )}
             </div>

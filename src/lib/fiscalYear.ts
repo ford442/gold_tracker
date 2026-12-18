@@ -45,27 +45,6 @@ export type FiscalSummaryRow = FiscalCalendarDef & {
   worst: FiscalYearReturn | null;
 };
 
-/** Deterministic fallback series (~6 years, monthly seasonality + upward drift). */
-export function generateMockGoldHistory(currentPrice: number): [number, number][] {
-  const days = 365 * 6;
-  const now = Date.now();
-  const startPrice = currentPrice / 2.2;
-  let seed = 42;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) % 4294967296;
-    return seed / 4294967296;
-  };
-  return Array.from({ length: days }, (_, i) => {
-    const ts = now - (days - i) * 86400000;
-    const progress = i / days;
-    const trend = startPrice * Math.pow(currentPrice / startPrice, progress);
-    const dayOfYear = new Date(ts).getUTCMonth() * 30 + new Date(ts).getUTCDate();
-    const seasonal = 1 + 0.025 * Math.sin(((dayOfYear - 45) / 365) * 2 * Math.PI);
-    const noise = 1 + (rand() - 0.5) * 0.02;
-    return [ts, Math.round(trend * seasonal * noise * 100) / 100];
-  });
-}
-
 /** Collapse a daily [ts, price][] series into average price per calendar month. */
 export function monthlyAverages(series: [number, number][]): Map<string, number> {
   const buckets = new Map<string, { sum: number; n: number }>();

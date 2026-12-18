@@ -57,7 +57,10 @@ export type CorrelationPeriod = '1h' | '1d' | '7d' | '30d';
 export interface CorrelationMatrix {
   period: CorrelationPeriod;
   assets: string[];
-  matrix: number[][];
+  /** Pearson r per pair; null when the two series share too few time-matched points. */
+  matrix: (number | null)[][];
+  /** Time-matched points behind each cell (0 on the diagonal). */
+  overlap: number[][];
 }
 
 /** Lot-level cost basis for a single acquisition tranche. */
