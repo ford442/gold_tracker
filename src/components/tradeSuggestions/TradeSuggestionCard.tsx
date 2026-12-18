@@ -108,8 +108,8 @@ export function TradeSuggestionCard({
                 alignItems: 'center',
               }}
             >
-              {suggestion.confidence}% Conf.
-              <InfoTooltip text="Confidence based on spread magnitude, volume, and historical success rate" />
+              Rule-based
+              <InfoTooltip text="Fixed-threshold rule on current prices. Not a statistical confidence or a forecast, and not financial advice." />
             </span>
             {suggestion.regimeTag && (
               <span

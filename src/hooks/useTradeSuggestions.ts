@@ -88,7 +88,6 @@ export function useTradeSuggestions() {
         reason: isPaxgExpensive
           ? `PAXG is ${spread.toFixed(2)}% more expensive than XAUT.`
           : `PAXG is ${Math.abs(spread).toFixed(2)}% cheaper than XAUT.`,
-        confidence: arbGateBlocked ? 55 : 92,
         buttonText: arbGateBlocked ? 'Regime gated — review' : 'Execute Swap',
         coinbaseDeepLink: 'https://www.coinbase.com/advanced-trade/spot/PAXG-USD',
         productId: 'PAXG-USD',
@@ -119,7 +118,6 @@ export function useTradeSuggestions() {
               size: `${maxTradeSize} oz`,
               expectedProfit: `${Math.abs(premium).toFixed(2)}% deviation`,
               reason: `${name} is trading at a ${premium.toFixed(2)}% ${isPremium ? 'premium' : 'discount'} to spot gold.`,
-              confidence: 85,
               buttonText: 'Go to Trade',
               coinbaseDeepLink: `https://www.coinbase.com/advanced-trade/spot/${token.symbol}-USD`,
               productId: `${token.symbol}-USD`,
@@ -135,8 +133,9 @@ export function useTradeSuggestions() {
     checkPremium(paxg, 'PAXG');
     checkPremium(xaut, 'XAUT');
 
-    // 3. BTC-Gold Rebalance Hedge
-    if (btc) {
+    // 3. BTC-Gold Rebalance Hedge — needs a real gold 24h change; gold-api.com
+    // quotes carry none (change24h is a 0 placeholder), so skip rather than guess.
+    if (btc && goldSpot.changesAvailable !== false) {
       const btcChange = btc.change24h;
       const goldChange = goldSpot.change24h;
 
@@ -154,9 +153,8 @@ export function useTradeSuggestions() {
                 size: '20% of holdings',
                 expectedProfit: 'Risk Management',
                 reason: isBtcDown
-                  ? `BTC dropped ${btcChange.toFixed(1)}% while Gold held up. Good time to hedge.`
-                  : `BTC rallying ${btcChange.toFixed(1)}% vs Gold. Consider taking profits into crypto.`,
-                confidence: 75,
+                  ? `BTC ${btcChange.toFixed(1)}% vs spot gold ${goldChange >= 0 ? '+' : ''}${goldChange.toFixed(1)}% over 24h. Rule of thumb: consider hedging.`
+                  : `BTC +${btcChange.toFixed(1)}% vs spot gold ${goldChange.toFixed(1)}% over 24h. Rule of thumb: consider rebalancing.`,
                 buttonText: 'Rebalance',
                 coinbaseDeepLink: isBtcDown
                   ? 'https://www.coinbase.com/advanced-trade/spot/PAXG-BTC'

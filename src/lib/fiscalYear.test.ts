@@ -6,7 +6,6 @@ import {
   computeFiscalStats,
   fiscalYearLabel,
   FISCAL_CALENDARS,
-  generateMockGoldHistory,
   monthlyAverages,
 } from './fiscalYear';
 
@@ -55,19 +54,31 @@ describe('computeFiscalStats', () => {
   });
 });
 
-describe('generateMockGoldHistory', () => {
-  it('returns deterministic length and ends near target price', () => {
-    const series = generateMockGoldHistory(2200);
-    expect(series).toHaveLength(365 * 6);
-    const lastPrice = series[series.length - 1][1];
-    expect(lastPrice).toBeGreaterThan(1500);
-    expect(lastPrice).toBeLessThan(3500);
+/** Test fixture: 6 years of daily prices, rising in even years and falling in odd ones. */
+function fixtureHistory(): [number, number][] {
+  const start = Date.UTC(2018, 0, 1);
+  return Array.from({ length: 365 * 6 }, (_, i) => {
+    const ts = start + i * 86_400_000;
+    const year = new Date(ts).getUTCFullYear();
+    const dayOfYear = i % 365;
+    const slope = year % 2 === 0 ? 1 : -1;
+    return [ts, 2000 + slope * dayOfYear] as [number, number];
+  });
+}
+
+describe('computeAllFiscalStats on mixed years', () => {
+  it('reports negative calendar years when prices fell', () => {
+    const stats = computeAllFiscalStats(fixtureHistory());
+    const calendar = stats.find((s) => s.id === 'calendar')!;
+    const returns = calendar.fyReturns.filter((r) => r.complete).map((r) => r.returnPct);
+    expect(Math.min(...returns)).toBeLessThan(0);
+    expect(Math.max(...returns)).toBeGreaterThan(0);
   });
 });
 
 describe('buildFiscalChartData', () => {
   it('produces 12 fiscal month points', () => {
-    const history = generateMockGoldHistory(3000);
+    const history = fixtureHistory();
     const stats = computeAllFiscalStats(history);
     const chart = buildFiscalChartData(stats);
     expect(chart).toHaveLength(12);
@@ -79,7 +90,7 @@ describe('buildFiscalChartData', () => {
 
 describe('buildFiscalSummaryRows', () => {
   it('includes calendar metadata per row', () => {
-    const history = generateMockGoldHistory(3000);
+    const history = fixtureHistory();
     const stats = computeAllFiscalStats(history);
     const rows = buildFiscalSummaryRows(stats);
     expect(rows).toHaveLength(FISCAL_CALENDARS.length);

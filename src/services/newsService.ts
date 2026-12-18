@@ -1,5 +1,4 @@
 import { supabase, isSupabaseConfigured } from '@lib/supabase';
-import { getMockNews } from '@lib/api';
 import { recordObservabilityEvent } from '@lib/observability';
 import type { NewsItem } from '@/types';
 
@@ -15,16 +14,24 @@ export interface FetchNewsResult {
   items: NewsItem[];
   fetchedAt: string;
   sources: string[];
-  isMock: boolean;
+  /** False when no live feed answered: items is then empty, never invented headlines. */
+  isLive: boolean;
+  /** Why there is no live news (shown in the feed's empty state). */
+  unavailableReason?: string;
   cached?: boolean;
 }
 
-function mockResult(): FetchNewsResult {
+/**
+ * No live feed. We used to return canned headlines credited to Kitco (with a stale
+ * gold price in them); a news panel must not invent news, so it shows nothing.
+ */
+function unavailableResult(reason: string): FetchNewsResult {
   return {
-    items: getMockNews(),
+    items: [],
     fetchedAt: new Date().toISOString(),
-    sources: ['Demo'],
-    isMock: true,
+    sources: [],
+    isLive: false,
+    unavailableReason: reason,
   };
 }
 
@@ -33,8 +40,11 @@ function isOnline(): boolean {
 }
 
 export async function fetchLiveNews(): Promise<FetchNewsResult> {
-  if (!isSupabaseConfigured || !isOnline()) {
-    return mockResult();
+  if (!isSupabaseConfigured) {
+    return unavailableResult('No news backend is configured for this deployment.');
+  }
+  if (!isOnline()) {
+    return unavailableResult('You are offline.');
   }
 
   const start = performance.now();
@@ -50,9 +60,9 @@ export async function fetchLiveNews(): Promise<FetchNewsResult> {
         source: 'edge:fetch-news',
         action: 'fetch_news',
         latencyMs,
-        detail: `fetch-news Edge Function returned error or empty (${error?.message ?? 'no items'}); using mock fallback`,
+        detail: `fetch-news Edge Function returned error or empty (${error?.message ?? 'no items'}); no news shown`,
       });
-      return mockResult();
+      return unavailableResult('The news service returned no articles.');
     }
 
     recordObservabilityEvent({
@@ -70,7 +80,7 @@ export async function fetchLiveNews(): Promise<FetchNewsResult> {
       items: data.items,
       fetchedAt: data.fetchedAt,
       sources: data.sources,
-      isMock: false,
+      isLive: true,
       cached: data.cached,
     };
   } catch (err) {
@@ -82,8 +92,8 @@ export async function fetchLiveNews(): Promise<FetchNewsResult> {
       source: 'edge:fetch-news',
       action: 'fetch_news',
       latencyMs,
-      detail: `fetch-news failed: ${err instanceof Error ? err.message : 'Network error'}; using mock fallback`,
+      detail: `fetch-news failed: ${err instanceof Error ? err.message : 'Network error'}; no news shown`,
     });
-    return mockResult();
+    return unavailableResult('The news service could not be reached.');
   }
 }

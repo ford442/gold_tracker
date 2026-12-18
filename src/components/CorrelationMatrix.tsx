@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useCorrelations } from '@/hooks/useCorrelations';
+import { useDataProvenance } from '@/hooks/useDataProvenance';
 import { getCorrelationStyle } from '@lib/utils';
 import type { CorrelationPeriod } from '@/types';
 
@@ -8,7 +9,11 @@ const PERIODS: CorrelationPeriod[] = ['1h', '1d', '7d', '30d'];
 export function CorrelationMatrix() {
   const [period, setPeriod] = useState<CorrelationPeriod>('1d');
   const [hoveredCell, setHoveredCell] = useState<{i: number, j: number} | null>(null);
-  const { assets, matrix } = useCorrelations(period);
+  const { assets, matrix, overlap } = useCorrelations(period);
+  const provenance = useDataProvenance();
+  // Random-walk demo sparklines correlate with nothing; never show those as real.
+  const simulated = provenance.trust === 'mock';
+  const missing = matrix.some((row, i) => row.some((v, j) => i !== j && v === null));
 
   return (
     <section style={{ marginBottom: 'var(--space-2xl)' }}>
@@ -47,7 +52,12 @@ export function CorrelationMatrix() {
         padding: '20px',
         overflowX: 'auto',
       }}>
-        <table style={{ borderCollapse: 'separate', borderSpacing: '4px', width: '100%', minWidth: '320px' }}>
+        {simulated && (
+          <div role="note" className="badge-gold" style={{ display: 'block', marginBottom: '12px', padding: '8px 12px', fontSize: 'var(--font-xs)' }}>
+            Demo prices are simulated — these correlations are computed on random data and mean nothing.
+          </div>
+        )}
+        <table className={simulated ? 'sim-grey' : undefined} style={{ borderCollapse: 'separate', borderSpacing: '4px', width: '100%', minWidth: '320px' }}>
           <thead>
             <tr>
               <th style={{ 
@@ -85,16 +95,39 @@ export function CorrelationMatrix() {
                   {assets[i]}
                 </td>
                 {row.map((val, j) => {
-                  const style = getCorrelationStyle(val);
                   const isHovered = hoveredCell?.i === i && hoveredCell?.j === j;
                   const isDiagonal = i === j;
+                  if (val === null) {
+                    const n = overlap[i][j];
+                    return (
+                      <td key={j} style={{ padding: '2px', textAlign: 'center' }}>
+                        <div
+                          title={`${assets[i]} vs ${assets[j]}: not enough time-matched data (${n} shared point${n === 1 ? '' : 's'})`}
+                          aria-label={`${assets[i]} vs ${assets[j]}: not enough data`}
+                          style={{
+                            background: 'var(--color-surface2)',
+                            borderRadius: 'var(--radius-md)',
+                            padding: '10px 6px',
+                            fontSize: '0.75rem',
+                            color: 'var(--color-muted)',
+                            minWidth: '52px',
+                            display: 'inline-block',
+                            border: '1px dashed var(--color-border)',
+                          }}
+                        >
+                          —
+                        </div>
+                      </td>
+                    );
+                  }
+                  const style = getCorrelationStyle(val);
                   
                   return (
                     <td key={j} style={{ padding: '2px', textAlign: 'center' }}>
                       <div
                         onMouseEnter={() => setHoveredCell({i, j})}
                         onMouseLeave={() => setHoveredCell(null)}
-                        title={`${assets[i]} vs ${assets[j]}: ${val.toFixed(3)}`}
+                        title={isDiagonal ? undefined : `${assets[i]} vs ${assets[j]}: ${val.toFixed(3)} (${overlap[i][j]} time-matched points)`}
                         className={style.glowClass}
                         style={{
                           background: style.background,
@@ -173,10 +206,14 @@ export function CorrelationMatrix() {
             }} />
             <span>+1 Synced</span>
           </div>
+          {missing && (
+            <span>— = not enough time-matched data for that pair in this window</span>
+          )}
           <span style={{ marginLeft: 'auto', fontSize: '0.7rem' }}>
-            Auto-updates every 60s
-            {period === '1h' && ' · 1h uses limited hourly samples'}
-            {period === '30d' && ' · 30d uses 7d sparkline data'}
+            Prices matched by timestamp · Auto-updates every 60s
+            {period === '1h' && ' · crypto sparklines are hourly, so 1h rarely has enough points'}
+            {period === '30d' && ' · CoinGecko sparklines cover 7d, so 30d uses at most 7d'}
+            {' · Spot gold without a MetalPrice key only has quotes observed this session'}
             {' · Longer horizons, Gold Fidelity Scores, and regime shifts: see Fidelity & Regimes tab in Advanced Gold Comparison Tools'}
           </span>
         </div>

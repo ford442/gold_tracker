@@ -176,21 +176,13 @@ export function buildVenueSnapshot(
   if (!paxgUsd && fallbackMid?.paxg != null && fallbackMid.paxg > 0) {
     paxgUsd = emptyLeg(fallbackMid.paxg, fallbackSource);
   }
-  if (!xautUsd && fallbackMid?.xaut != null && fallbackMid.xaut > 0) {
+  if (!xautUsd && supportsPair(venueId, 'XAUT-USD') && fallbackMid?.xaut != null && fallbackMid.xaut > 0) {
     xautUsd = emptyLeg(fallbackMid.xaut, fallbackSource);
   }
 
-  if (!paxgUsd && !xautUsd) return null;
-
-  const listsXaut = supportsPair(venueId, 'XAUT-USD');
-
-  if (!paxgUsd && xautUsd) {
-    paxgUsd = emptyLeg(xautUsd.mid, xautUsd.source);
-  }
-  if (!xautUsd && listsXaut && paxgUsd) {
-    xautUsd = emptyLeg(paxgUsd.mid, paxgUsd.source);
-  }
-
+  // Never invent one asset's quote from the other's: a cloned XAUT leg equal to
+  // PAXG (tagged with PAXG's source, possibly "live") hid the real spread and
+  // showed a quote the venue never published. A missing leg stays missing.
   if (!paxgUsd) return null;
 
   return {
@@ -221,7 +213,7 @@ export function intraVenueSpread(
   const cfg = getExchangeConfig(snapshot.venueId);
   const roundTripFeeBps = roundTripPaxgXautFeeBps(snapshot.venueId);
 
-  if (snapshot.paxgXautDirect && cfg?.directPaxgXaut) {
+  if (isQuotedLeg(snapshot.paxgXautDirect) && cfg?.directPaxgXaut) {
     const rawSpreadPct = computeSpread(snapshot.paxgXautDirect.bid, snapshot.paxgXautDirect.ask);
     const feeDragPct = roundTripFeeBps / 100;
     const netSpreadPct = rawSpreadPct - feeDragPct;
@@ -233,9 +225,9 @@ export function intraVenueSpread(
     };
   }
 
+  if (!isQuotedLeg(snapshot.paxgUsd) || !isQuotedLeg(snapshot.xautUsd)) return null;
   const paxgAsk = snapshot.paxgUsd.ask;
-  const xautBid = snapshot.xautUsd?.bid;
-  if (xautBid == null) return null;
+  const xautBid = snapshot.xautUsd.bid;
   const rawSpreadPct = computeSpread(paxgAsk, xautBid);
   const feeDragPct = roundTripFeeBps / 100;
   const netSpreadPct = rawSpreadPct - feeDragPct;
@@ -246,6 +238,14 @@ export function intraVenueSpread(
     netSpreadPct,
     profitable: Math.abs(netSpreadPct) >= thresholdPct,
   };
+}
+
+/**
+ * A leg the venue actually quoted (or a fixture in demo mode). "estimated" legs are
+ * an index mid with bid = ask, so a spread against them is not an executable edge.
+ */
+function isQuotedLeg(leg: VenueLegQuote | undefined): leg is VenueLegQuote {
+  return leg != null && leg.source !== 'estimated';
 }
 
 function routeFeeBps(buyVenue: ExchangeId, sellVenue: ExchangeId): number {
@@ -305,22 +305,12 @@ export function bestCrossVenueOpportunity(
   for (const buy of tradable) {
     for (const sell of tradable) {
       if (buy.venueId === sell.venueId) continue;
-      consider(
-        buy.venueId,
-        sell.venueId,
-        buy.paxgUsd.ask,
-        sell.xautUsd?.bid ?? 0,
-        'PAXG',
-        'XAUT',
-      );
-      consider(
-        buy.venueId,
-        sell.venueId,
-        buy.xautUsd?.ask ?? 0,
-        sell.paxgUsd.bid,
-        'XAUT',
-        'PAXG',
-      );
+      if (isQuotedLeg(buy.paxgUsd) && isQuotedLeg(sell.xautUsd)) {
+        consider(buy.venueId, sell.venueId, buy.paxgUsd.ask, sell.xautUsd.bid, 'PAXG', 'XAUT');
+      }
+      if (isQuotedLeg(buy.xautUsd) && isQuotedLeg(sell.paxgUsd)) {
+        consider(buy.venueId, sell.venueId, buy.xautUsd.ask, sell.paxgUsd.bid, 'XAUT', 'PAXG');
+      }
     }
   }
 

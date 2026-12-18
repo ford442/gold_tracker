@@ -67,6 +67,7 @@ rg "useOrderReconciliation|OrderHistoryPanel" src/
 | Data source UI | `src/components/strategy/DataSourceSelector.tsx` | `StrategyDashboard.tsx` |
 | Counterfactual trade engine (pure) | `src/lib/counterfactual.ts` | `useCounterfactual.ts` |
 | Counterfactual trade explorer UI | `src/components/CounterfactualTradeExplorer.tsx` | `PortfolioSection.tsx` |
+| Time-aligned correlation (pure) | `src/lib/correlation.ts` | `useCorrelations.ts` → `CorrelationMatrix`, `RegimeLens` live deltas |
 
 ---
 

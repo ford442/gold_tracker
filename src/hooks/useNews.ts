@@ -10,7 +10,8 @@ export function useNews() {
   const [loading, setLoading] = useState(false);
   const [lastFetched, setLastFetched] = useState<string | null>(null);
   const [sources, setSources] = useState<string[]>([]);
-  const [isMock, setIsMock] = useState(true);
+  const [isLive, setIsLive] = useState(false);
+  const [unavailableReason, setUnavailableReason] = useState<string | null>(null);
   const [cached, setCached] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastLiveRef = useRef<FetchNewsResult | null>(null);
@@ -20,22 +21,25 @@ export function useNews() {
     try {
       const result = await fetchLiveNews();
 
-      if (!result.isMock) {
+      if (result.isLive) {
         lastLiveRef.current = result;
         useDataSourcesStore.getState().setNewsSources(result.sources);
       } else if (lastLiveRef.current) {
+        // Keep showing the last real articles (marked cached) rather than blanking out.
         setNews(lastLiveRef.current.items);
         setLastFetched(lastLiveRef.current.fetchedAt);
         setSources(lastLiveRef.current.sources);
-        setIsMock(false);
-        setCached(lastLiveRef.current.cached ?? false);
+        setIsLive(true);
+        setUnavailableReason(null);
+        setCached(true);
         return;
       }
 
       setNews(result.items);
-      setLastFetched(result.fetchedAt);
+      setLastFetched(result.isLive ? result.fetchedAt : null);
       setSources(result.sources);
-      setIsMock(result.isMock);
+      setIsLive(result.isLive);
+      setUnavailableReason(result.unavailableReason ?? null);
       setCached(result.cached ?? false);
     } finally {
       setLoading(false);
@@ -50,5 +54,5 @@ export function useNews() {
     };
   }, [fetch]);
 
-  return { news, loading, refetch: fetch, lastFetched, sources, isMock, cached };
+  return { news, loading, refetch: fetch, lastFetched, sources, isLive, unavailableReason, cached };
 }
